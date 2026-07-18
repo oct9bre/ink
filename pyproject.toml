@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ink-cli"
+version = "0.1.0"
+description = "A beautiful, modern CLI note-taking app for the terminal."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+]
+
+# CHANGE 1: The entry point now points to the 'note' package, not 'src'
+[project.scripts]
+ink = "note.cli:app"
+
+# CHANGE 2: Tell setuptools to look inside the 'src' folder for packages
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,4 +1,4 @@
-from src.note.cli import *
+from src.note.cli import app
 
-if __name__ == "__main__":
-    new()
+if __name__ == "__main__":  
+    app()
