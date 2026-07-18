@@ -1,15 +1,30 @@
 from pathlib import Path
 from .config import NOTES_DIR
 
-def create_file(filename: str = "") -> Path:
-    # 1. Resolve the absolute path for the file
-    NOTES_DIR.mkdir(parents=True, exist_ok=True)
-    file_path = NOTES_DIR / filename
-    # 2. Create an empty file if it doesn't already exist
-    if not file_path.exists():
-        file_path.touch()
-        print(f"📝 Created a new file at: {file_path}")
-    else:
-        print(f"📂 File already exists. Opening for edits: {file_path}")
-    return file_path
+def get_note_path(slug: str) -> Path:
+    """Get the full path for a note."""
+    return NOTES_DIR / f"{slug}.md"
 
+def create_note_file(path: Path) -> bool:
+    """Create a note file. Returns True if created, False if exists."""
+    NOTES_DIR.mkdir(parents=True, exist_ok=True)
+    
+    if path.exists():
+        return False
+    
+    path.touch()
+    return True
+
+def read_note_content(path: Path) -> str:
+    """Read the content of a note file."""
+    if not path.exists():
+        raise FileNotFoundError(f"Note not found: {path}")
+    
+    return path.read_text(encoding="utf-8")
+
+def list_all_notes() -> list[Path]:
+    """Get all note files in the notes directory."""
+    if not NOTES_DIR.exists():
+        return []
+    
+    return list(NOTES_DIR.glob("*.md"))

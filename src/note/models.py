@@ -1,38 +1,41 @@
 from pathlib import Path
-from rich.console import Console
-from rich.markdown import Markdown
-from rich.panel import Panel
-from .config import NOTES_DIR
-from .utils import slugify 
+from dataclasses import dataclass,field
 
-console = Console()
+from .storage import get_note_path, create_note_file, read_note_content, list_all_notes
+from .utils import slugify
 
+
+@dataclass
 class Note:
-    def __init__(self, title: str):
-        self.title = title
-        self.slug = slugify(title)
-        self.path = NOTES_DIR / f"{self.slug}.md"
+    title:str
+    slug: str = field(init=False)
+    path: Path = field(init=False)
+
+    def __post_init__(self):
+        self.slug = slugify(self.title)
+        self.path = get_note_path(self.slug)
 
     def create(self):
-        """Create the note file and open it."""
-        NOTES_DIR.mkdir(parents=True, exist_ok=True)
+        """
+        Creates the note file on disk.
+        Returns True if a new file was created, False if it already existed.
+        """
+        return create_note_file(self.path)
         
-        if not self.path.exists():
-            self.path.touch()
-            console.print(f"✨ Created new note: [bold cyan]{self.path.name}[/bold cyan]")
-        else:
-            console.print(f"📂 Note already exists: [bold cyan]{self.path.name}[/bold cyan]")
-            
-        # Call your editor function here
-        from .editor import edit_file
-        edit_file(self.path)
-
     def read(self):
-        """Read the note beautifully in the terminal."""
-        if not self.path.exists():
-            console.print(f"[red bold]Error:[/red bold] Note '{self.title}' not found.")
-            return
-        
-        content = self.path.read_text(encoding="utf-8")
-        md = Markdown(content)
-        console.print(Panel(md, title=f"📖 {self.path.name}", border_style="cyan", expand=False))
+        """
+        Reads the note content.
+        Raises FileNotFoundError if the note does not exist on disk.
+        """
+        return read_note_content(self.path)
+
+    def glow(self):
+        """
+        Reads the note content using Glow.
+        """
+        return 
+
+    @staticmethod
+    def list():
+        """Returns a list of paths for all existing notes."""
+        return list_all_notes()
