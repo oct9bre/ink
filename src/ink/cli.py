@@ -1,13 +1,4 @@
-from .render import display_notes_list
-from .commands.new import create_note
-from .commands.read import read_file
-from .commands.glow import glow_file
-from .commands.edit import edit_file
-from .commands.select import fuzzy_select
-from .models import Note
-from .tui import InkTUI # Add this import at the top
 import typer
-
 
 # Initialize the main Typer application instance 
 app = typer.Typer(
@@ -25,37 +16,42 @@ app.add_typer(note_app, name="note")
 @note_app.command()  
 def new(name: str = typer.Argument(..., help="Note name to create a note")):
     """Create a new note and open it in your editor."""    
+    from .note.commands.new import create_note
     create_note(name)
 
 @note_app.command()  
 def edit(title: str = typer.Argument(..., help="Note name to edit a note")):
     """Open a note in your default terminal editor."""
+    from .note.commands.edit import edit_file
     edit_file(title)
 
 @note_app.command()
 def read(title: str = typer.Argument(..., help="Note name to read a note")):
     """Read and display a note in the terminal."""
+    from .note.commands.read import read_file
     read_file(title)
 
 @note_app.command()
 def glow(title: str = typer.Argument(..., help="Note name to veiw a note")):
     """Read and display a note in the terminal using Glow."""
+    from .note.commands.glow import glow_file
     glow_file(title)
 
 @note_app.command()
-def select():
+def select():   
     """Interactive fuzzy selection of notes (requires fzf)."""
+    from .note.commands.select import fuzzy_select
     fuzzy_select()
 
 
 @note_app.command()
 def list():
     """List all your notes in a beautiful table."""
-    notes = Note.list()
-    display_notes_list(notes)
+    pass    
 
 @app.command()
 def tui():
     """Launch the beautiful interactive TUI."""
+    from src.ink.tui.tui import InkTUI 
     app = InkTUI()
     app.run()

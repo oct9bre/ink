@@ -13,10 +13,13 @@ dependencies = [
     "rich>=13.0.0",
 ]
 
-# CHANGE 1: The entry point now points to the 'note' package, not 'src'
 [project.scripts]
-ink = "note.cli:app"
+ink = "ink.cli:app"
 
-# CHANGE 2: Tell setuptools to look inside the 'src' folder for packages
+# Tell setuptools to look inside the 'src' folder for packages
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

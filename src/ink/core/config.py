@@ -1,10 +1,5 @@
 from pathlib import Path
-
-# The root directory for the ink application
-APP_DIR = Path.home() / ".ink"
-
-# The specific directory where notes are stored
-NOTES_DIR = APP_DIR / "notes"
+from dataclasses import dataclass,field
 
 # fzf with custom size and appearance
 FZF_OPTIONS = [ 
@@ -16,3 +11,11 @@ FZF_OPTIONS = [
         '--preview', 'glow ~/.ink/notes/{}.md',  # Preview pane!
     ]
     
+@dataclass
+class Config:
+    dir_name:str 
+    base_dir:Path = Path.home() / ".ink"
+    path_dir:Path = field(init=False)
+
+    def __post_init__(self):
+        self.path_dir = self.base_dir / self.dir_name

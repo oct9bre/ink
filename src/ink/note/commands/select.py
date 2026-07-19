@@ -1,6 +1,6 @@
 import subprocess
-from ..models import Note
-from ..config import FZF_OPTIONS
+from ...core.models import Note
+from ...core.config import FZF_OPTIONS
 from ..commands.glow import glow_file
 
 def fuzzy_select():
@@ -17,10 +17,10 @@ def fuzzy_select():
         stderr=None,  
         text=True
     )
-    
+
     # Check if user selected something (returncode 0) and output isn't empty
     if result.returncode == 0:
-        selected = result.stdout
+        selected = result.stdout.strip()
         print(f"Selected: {selected}")
         glow_file(selected)
 

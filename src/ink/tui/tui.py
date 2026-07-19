@@ -1,13 +1,9 @@
 from textual.app import App, ComposeResult
 from textual.widgets import Header, Footer, DataTable, Static
 from textual.containers import Horizontal, Vertical
-from pathlib import Path
+from pathlib import Path # type: ignore
 
-# Import from your existing architecture!
-from .storage import list_all_notes
-from .config import NOTES_DIR
-
-class InkTUI(App):
+class InkTUI(App): # type: ignore
     """The main Textual App for Ink."""
     
     # CSS to make it look like a pro TUI

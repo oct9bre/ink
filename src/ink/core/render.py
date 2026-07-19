@@ -1,4 +1,6 @@
 from pathlib import Path
+from dataclasses import dataclass
+
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
@@ -39,3 +41,16 @@ def display_notes_list(notes: list[Path]):
         table.add_row(note.stem, str(note))
     
     console.print(table)
+
+
+@dataclass
+class Display:
+
+    def content(self):
+        pass
+
+    def success(self):
+        pass
+    
+    def error(self):
+        pass
