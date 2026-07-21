@@ -5,7 +5,7 @@ from .config import Config
 # def list_all_notes() -> list[Path]:
 #     """Get all note files in the notes directory."""
 #     if not NOTES_DIR.exists():
-#         return []
+#         return [l]
     
 #     return list(NOTES_DIR.glob("*.md"))
 
@@ -23,6 +23,12 @@ class Storage:
         self.file_path = self.get_file_path()
         
 
+    @property
+    def exists(self):
+        path = self.file_path
+        if not path.exists():
+            raise FileNotFoundError(f"Note not found: {path}") 
+        return True
 
     def get_dir_path(self) -> Path:
         """Get the full dir path."""
@@ -46,12 +52,15 @@ class Storage:
         self.get_file_path().touch()
         return True
 
-    @property
-    def exists(self):
-        path = self.file_path
-        if not path.exists():
-            raise FileNotFoundError(f"Note not found: {path}")
+    def delete_dir(self) -> None:
+        pass
+
+    def delete_file(self) -> bool:
+        if not self.exists:
+            return False
+        self.file_path.unlink()
         return True
+
 
     def read_content(self) -> (str|None):
         """Read the content of a note file."""

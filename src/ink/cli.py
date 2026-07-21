@@ -8,8 +8,13 @@ app = typer.Typer(
 )
 
 # Sub-App for Notes (The nmcli style!)
-note_app = typer.Typer(help="Manage your notes.")
+note_app = typer.Typer(help="Fast note management for the terminal.")
 app.add_typer(note_app, name="note")
+
+# Sub-App for Logs (The nmcli style!)
+log_app = typer.Typer(help="Quick log from your terminal.")
+app.add_typer(log_app, name="log")
+
 
 # --- Note Commands ---
 
@@ -24,6 +29,14 @@ def edit(title: str = typer.Argument(..., help="Note name to edit a note")):
     """Open a note in your default terminal editor."""
     from .note.commands.edit import edit_file
     edit_file(title)
+
+@note_app.command() 
+def delete(title: str = typer.Argument(..., help="Note name to delete a note")):
+    """Delete a note."""
+    from .note.commands.delete import delete_file
+    delete_file(title)
+
+
 
 @note_app.command()
 def read(title: str = typer.Argument(..., help="Note name to read a note")):
@@ -47,11 +60,40 @@ def select():
 @note_app.command()
 def list():
     """List all your notes in a beautiful table."""
-    pass    
+    pass   
+
+
+# --- App Commands ---
+
 
 @app.command()
 def tui():
     """Launch the beautiful interactive TUI."""
-    from src.ink.tui.tui import InkTUI 
+    from src.ink.tui.app import InkTUI 
     app = InkTUI()
     app.run()
+
+
+
+
+# --- log Commands ---
+
+@log_app.command()
+def log(content: str = typer.Argument(..., help="Take a quick note.")):
+    """Quick note."""
+    from ink.log.commands.log import get_logging
+    return get_logging(content)
+
+@log_app.command()
+def today():
+    pass
+
+@log_app.command()
+def list():
+    pass
+
+@log_app.command()
+def search():
+    pass
+
+

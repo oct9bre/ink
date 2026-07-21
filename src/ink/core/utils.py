@@ -1,5 +1,5 @@
 import re
-
+from datetime import datetime
 def slugify(text:str):
     # Convert to lowercase and change spaces/underscores to hyphens
     text = text.lower().strip()
@@ -12,3 +12,7 @@ def slugify(text:str):
 
 def generate_filename(title:str):
     return f'{title}.md'
+
+
+def log_parser(content:str,date:datetime):
+    return f"{date} | {content}"

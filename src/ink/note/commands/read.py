@@ -7,12 +7,9 @@ def read_file(title:str):
     
     """Read and display a note in the terminal."""
     note = Note(title)
-
     try:
         # 1. Ask the core layer for the data
-        content = note.read()
-        if content is None:
-            raise ValueError
+        content = note.storage.file_path.read_text(encoding="utf-8")
         # 2. Pass the data to the UI renderer
         display_note_content(note.storage.file_path.name, content)
         

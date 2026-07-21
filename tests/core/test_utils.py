@@ -1,6 +1,7 @@
 # tests/core/test_utils.py
 import pytest #type:ignore
-from core.utils import slugify, generate_filename 
+from datetime import datetime
+from src.ink.core.utils import slugify, generate_filename ,log_parser
 
 
 class TestSlugify:
@@ -31,5 +32,11 @@ class TestGenerateFilename:
         content = ""
         assert generate_filename(content) == ".md"
 
+
+class TestLogParser:
+    def test_valid_form(self):
+        result = log_parser("This is a test journal",datetime.now)
+        excepted = f"{datetime.now} | This is a test journal" 
+        assert result == excepted
 
         

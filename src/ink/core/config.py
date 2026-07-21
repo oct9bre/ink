@@ -13,9 +13,20 @@ FZF_OPTIONS = [
     
 @dataclass
 class Config:
-    dir_name:str 
-    base_dir:Path = Path.home() / ".ink"
-    path_dir:Path = field(init=False)
+    """
+    This is Config Class which can do:
+
+    Config directory name for the models like `notes` or `logs`
+
+    Config where evryrhing start, the source folder. `~/.ink`
+    
+    Config the path to the model directory like: `~/.ink/note`
+
+    """
+
+    dir_name:str  # like notes or logs
+    base_dir:Path = Path.home() / ".ink" # here where evryrhing start. the source folder.
+    path_dir:Path = field(init=False) # thw path the directory model like ~/.ink/note
 
     def __post_init__(self):
         self.path_dir = self.base_dir / self.dir_name
