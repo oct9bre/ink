@@ -1,4 +1,6 @@
 from ...core.models import Note
+from ...core.storage import Storage
+from ...core.config import Config
 from ...core.render import display_error
 import subprocess
 from pathlib import Path
@@ -8,12 +10,17 @@ from pathlib import Path
 
 # ink glow file
 
-def glow_file(title:str):
+def glow_file(title:str)-> None:
 
     """Read and display a note in the terminal using Glow."""
 
     note = Note(title)
-    command:list[str|Path] = ["glow",note.storage.file_path]
+
+    config = Config(note.space)
+    
+    storage = Storage(note.slug,config.pathdir)
+
+    command:list[str|Path] = ["glow",storage.filepath]
 
     try:
         # Check if glow is installed before trying to run it

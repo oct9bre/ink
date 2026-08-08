@@ -1,5 +1,7 @@
 from ...core.render import display_note_content, display_error
 from ...core.models import Note
+from ...core.storage import Storage
+from ...core.config import Config
 import typer
 
 # ink read note-1
@@ -7,11 +9,16 @@ def read_file(title:str):
     
     """Read and display a note in the terminal."""
     note = Note(title)
+
+    config = Config(note.space)
+    
+    storage = Storage(note.slug,config.pathdir)
+
     try:
         # 1. Ask the core layer for the data
-        content = note.storage.file_path.read_text(encoding="utf-8")
+        content = storage.filepath.read_text(encoding="utf-8")
         # 2. Pass the data to the UI renderer
-        display_note_content(note.storage.file_path.name, content)
+        display_note_content(storage.filepath.name, content)
         
     except FileNotFoundError:
         # 3. Gracefully handle expected core layer failures

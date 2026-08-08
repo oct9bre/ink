@@ -1,5 +1,5 @@
 import subprocess
-from ...core.models import Note
+from ...core.config import Config
 from ...core.config import FZF_OPTIONS
 from ..commands.glow import glow_file
 
@@ -7,7 +7,13 @@ def fuzzy_select():
     """Interactive fuzzy selection of notes (requires fzf)."""
     
     # Get all note names
-    notes = [note.stem for note in Note.list()]
+    config = Config("notes")
+
+    directory = config.pathdir
+
+    note_list =  list(directory.glob(f"*md"))
+
+    notes = [note.stem for note in note_list]
     
     # Pass to fzf
     result = subprocess.run(

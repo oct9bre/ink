@@ -1,4 +1,11 @@
-from ink.core.models import Log
+from ...core.utils import read_file
+from ...core.storage import Storage
+from ...core.config import Config
 
 def show_output():
-    pass
+
+    config = Config("logs")
+
+    storage = Storage("logging.txt",config.pathdir)
+
+    return read_file(storage.filepath)

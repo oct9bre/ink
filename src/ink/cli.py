@@ -60,8 +60,8 @@ def select():
 @note_app.command()
 def list():
     """List all your notes in a beautiful table."""
-    pass   
-
+    from .note.commands.list import list_all
+    list_all()
 
 # --- App Commands ---
 
@@ -69,7 +69,7 @@ def list():
 @app.command()
 def tui():
     """Launch the beautiful interactive TUI."""
-    from src.ink.tui.app import InkTUI 
+    from ink.tui.app import InkTUI 
     app = InkTUI()
     app.run()
 
@@ -82,11 +82,12 @@ def tui():
 def log(content: str = typer.Argument(..., help="Take a quick note.")):
     """Quick note."""
     from ink.log.commands.log import get_logging
-    return get_logging(content)
+    get_logging(content)
 
 @log_app.command()
 def today():
-    pass
+    from ink.log.commands.today import show_output
+    show_output()
 
 @log_app.command()
 def list():

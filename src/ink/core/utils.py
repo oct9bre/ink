@@ -1,5 +1,7 @@
 import re
 from datetime import datetime
+from pathlib import Path
+
 def slugify(text:str):
     # Convert to lowercase and change spaces/underscores to hyphens
     text = text.lower().strip()
@@ -14,5 +16,19 @@ def generate_filename(title:str):
     return f'{title}.md'
 
 
-def log_parser(content:str,date:datetime):
+def log_parser(content:str,date:datetime) -> str:
     return f"{date} | {content}"
+
+def log_finder(id:str):
+    pass 
+
+
+def write_file(content:str,filepath:Path):
+    with open(filepath,"a",encoding="utf-8") as file:
+        file.write(f'{content}\n') 
+
+def read_file(filepath:Path):
+    with open(filepath,"r", encoding="utf-8") as file:
+        content = file.read()
+        print(content)
+

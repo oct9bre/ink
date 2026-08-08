@@ -1,10 +1,12 @@
 from pathlib import Path
 from dataclasses import dataclass,field
+from typing import ClassVar
+
 
 # fzf with custom size and appearance
 FZF_OPTIONS = [ 
         'fzf',
-        '--height', '40%',          # 40% of terminal height
+        '--height', '45%',          # 40% of terminal height
         '--layout', 'reverse',       # Show at top
         '--border', 'rounded',       # Nice border
         '--prompt', '📝 Select Note: ',  # Custom prompt
@@ -20,13 +22,14 @@ class Config:
 
     Config where evryrhing start, the source folder. `~/.ink`
     
-    Config the path to the model directory like: `~/.ink/note`
+    Config the path to the model directory like: `~/.ink/notes`
 
     """
 
-    dir_name:str  # like notes or logs
-    base_dir:Path = Path.home() / ".ink" # here where evryrhing start. the source folder.
-    path_dir:Path = field(init=False) # thw path the directory model like ~/.ink/note
+    namespace:str  # like notes or logs
+    BASE_DIR: ClassVar[Path] = Path.home() / ".ink" # here where evryrhing start. the source folder.
+    # base_dir:Path = Path.home() / ".ink" 
+    pathdir:Path = field(init=False) # thw path to the namespace where it stores the models like ~/.ink/notes
 
     def __post_init__(self):
-        self.path_dir = self.base_dir / self.dir_name
+        self.pathdir = self.BASE_DIR / self.namespace
