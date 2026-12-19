@@ -1,13 +1,29 @@
-import pytest
-from pathlib import Path
-from  src.ink.core.config import Config
+from __future__ import annotations
 
-class TestConfig:
-    def test_config_attr(self):
-        config = Config("notes")
-        assert config.dir_name == "notes"
-        assert config.base_dir == Path.home() /".ink"
-        assert config.path_dir == Path.home() /".ink/notes"
-    def test_logs_directory(self):
-        config = Config("logs")
-        assert config.path_dir == Path.home() / ".ink" / "logs"
+from pathlib import Path
+
+from ink.core.config import Config, fzf_options
+
+
+def test_namespace_resolves_under_the_home_directory(ink_home: Path) -> None:
+    config = Config("notes")
+
+    assert config.namespace == "notes"
+    assert config.base_dir == ink_home / ".ink"
+    assert config.path == ink_home / ".ink" / "notes"
+
+
+def test_different_namespaces_share_the_base_directory(ink_home: Path) -> None:
+    notes = Config("notes")
+    logs = Config("logs")
+
+    assert notes.base_dir == logs.base_dir
+    assert notes.path != logs.path
+
+
+def test_fzf_preview_points_at_the_notes_directory(tmp_path: Path) -> None:
+    options = fzf_options(tmp_path)
+
+    preview = options[options.index("--preview") + 1]
+    assert str(tmp_path) in preview
+    assert "glow" in preview

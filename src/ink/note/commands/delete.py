@@ -1,20 +1,22 @@
-from ...core.storage import Storage
+"""Delete a note."""
+
+from __future__ import annotations
+
+import typer
+
 from ...core.config import Config
 from ...core.models import Note
-from ...core.render import display_success,display_error
+from ...core.render import display_error, display_success
+from ...core.storage import Storage
 
 
-def delete_file(name:str):
-    """Delete a note."""
+def delete_file(name: str) -> None:
     note = Note(name)
+    storage = Storage(note.slug, Config(note.space).path)
 
-    config = Config(note.space)
-    
-    storage = Storage(note.slug,config.pathdir)
+    if not storage.file_exists():
+        display_error(f"There is no note named '{name}'.")
+        raise typer.Exit(code=1)
 
-    if storage.file_exist():  # now you can delete only if the file exist 
-        storage.filepath.unlink()
-        display_success(f"Deleted note: {name}") # this will be verbal option in the future
-    else:
-        display_error(f"There is not such note with the name : {name}")
-
+    storage.delete()
+    display_success(f"Deleted note: {name}")

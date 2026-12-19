@@ -1,22 +1,34 @@
-from pathlib import Path
+"""Launch the user's editor on a file."""
+
+from __future__ import annotations
+
 import os
+import shutil
 import subprocess
+from pathlib import Path
 
-def edit_file(file_path: Path):
+from .render import display_error, display_success
 
-    # 3. Fetch the system's default editor from environment variables
-    # Fallback to 'nano' if $EDITOR is not set
+
+def launch_editor(file_path: Path) -> bool:
+    """Open ``file_path`` in ``$EDITOR`` (nvim by default).
+
+    Returns ``True`` when the editor ran, ``False`` when it was missing or
+    failed. The caller decides whether that is fatal.
+    """
     editor = os.environ.get("EDITOR", "nvim")
 
-    print(f"🚀 Launching {editor}...")
+    if shutil.which(editor) is None:
+        display_error(
+            f"The editor '{editor}' was not found. Set $EDITOR to one that exists."
+        )
+        return False
 
     try:
-        # 4. Launch the editor and pass the file path
-        # subprocess.run suspends the Python script until the editor is closed
         subprocess.run([editor, str(file_path)], check=True)
-        print("✅ Edits saved! Back to Python execution.")
-
-    except FileNotFoundError:
-        print(f"❌ Error: The editor '{editor}' was not found on your system.")
     except subprocess.CalledProcessError:
-        print("⚠️ An error occurred while running the editor.")
+        display_error(f"'{editor}' exited with an error.")
+        return False
+
+    display_success("Edits saved.")
+    return True

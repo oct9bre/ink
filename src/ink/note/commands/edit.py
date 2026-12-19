@@ -1,22 +1,22 @@
-import os
-from ...core.models import Note
+"""Open an existing note in the editor."""
+
+from __future__ import annotations
+
+import typer
+
 from ...core.config import Config
-from ...core.storage import Storage
+from ...core.editor import launch_editor
+from ...core.models import Note
 from ...core.render import display_error
+from ...core.storage import Storage
 
-import subprocess
 
-def edit_file(name: str):
+def edit_file(name: str) -> None:
     note = Note(name)
+    storage = Storage(note.slug, Config(note.space).path)
 
-    config = Config(note.space)
-    
-    storage = Storage(note.slug,config.pathdir)
-    
-    # Get the user's preferred editor (nvim, vim, nano, vscode)
-    editor = os.environ.get("EDITOR", "nvim")
-    if storage.file_exist(): # now you can't edit only if the file exist 
-        subprocess.run([editor,storage.filepath])
-    else :
+    if not storage.file_exists():
         display_error(f"{name} does not exist!")
+        raise typer.Exit(code=1)
 
+    launch_editor(storage.filepath)

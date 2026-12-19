@@ -1,14 +1,16 @@
-from ...core.render import display_notes_list
+"""List every note in the notes namespace."""
+
+from __future__ import annotations
+
 from ...core.config import Config
+from ...core.render import display_notes_list
+
 
 def list_all() -> None:
-    """Get all files in that directory."""
+    directory = Config("notes").path
 
-    config = Config("notes")
-    
-    directory = config.pathdir
     if not directory.exists():
-        return None
-    
-    notes =  list(directory.glob(f"*md"))
-    return display_notes_list(notes)
+        display_notes_list([])
+        return
+
+    display_notes_list(sorted(directory.glob("*.md")))

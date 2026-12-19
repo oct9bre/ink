@@ -1,0 +1,183 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from typer.testing import Result
+
+
+@pytest.fixture
+def no_editor(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Keep `note new` from launching a real editor; record what it opened."""
+    opened: list[Path] = []
+
+    def fake_launch(path: Path) -> bool:
+        opened.append(path)
+        return True
+
+    monkeypatch.setattr("ink.note.commands.new.launch_editor", fake_launch)
+    return opened
+
+
+def test_help_lists_the_command_groups(invoke: Callable[..., Result]) -> None:
+    result = invoke("--help")
+
+    assert result.exit_code == 0
+    assert "note" in result.output
+    assert "log" in result.output
+    assert "tui" in result.output
+
+
+def test_note_new_creates_the_file_and_opens_it(
+    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+) -> None:
+    result = invoke("note", "new", "First Thought")
+
+    note_path = ink_home / ".ink" / "notes" / "first-thought.md"
+    assert result.exit_code == 0
+    assert note_path.exists()
+    assert "Created new note" in result.output
+    assert no_editor == [note_path]
+
+
+def test_note_new_says_so_when_the_note_exists(
+    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+) -> None:
+    invoke("note", "new", "First Thought")
+    result = invoke("note", "new", "First Thought")
+
+    assert result.exit_code == 0
+    assert "already exists" in result.output
+
+
+def test_note_list_shows_created_notes(
+    invoke: Callable[..., Result], no_editor: list[Path]
+) -> None:
+    invoke("note", "new", "Meeting Notes")
+
+    result = invoke("note", "list")
+
+    assert result.exit_code == 0
+    assert "meeting-notes" in result.output
+
+
+def test_note_list_is_quiet_when_empty(invoke: Callable[..., Result]) -> None:
+    result = invoke("note", "list")
+
+    assert result.exit_code == 0
+    assert "No notes found" in result.output
+
+
+def test_note_read_shows_the_body(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "hello.md").write_text("# Hello\n\nbody text\n", encoding="utf-8")
+
+    result = invoke("note", "read", "Hello")
+
+    assert result.exit_code == 0
+    assert "body text" in result.output
+
+
+def test_note_read_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> None:
+    result = invoke("note", "read", "Ghost")
+
+    assert result.exit_code == 1
+    assert "not found" in result.output
+
+
+def test_note_delete_removes_the_file(
+    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+) -> None:
+    invoke("note", "new", "Temporary")
+    note_path = ink_home / ".ink" / "notes" / "temporary.md"
+
+    result = invoke("note", "delete", "Temporary")
+
+    assert result.exit_code == 0
+    assert not note_path.exists()
+    assert "Deleted note" in result.output
+
+
+def test_note_delete_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> None:
+    result = invoke("note", "delete", "Ghost")
+
+    assert result.exit_code == 1
+    assert "no note named" in result.output
+
+
+def test_note_edit_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> None:
+    result = invoke("note", "edit", "Ghost")
+
+    assert result.exit_code == 1
+    assert "does not exist" in result.output
+
+
+def test_note_glow_without_glow_installed_exits_nonzero(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.note.commands.glow.shutil.which", lambda _: None)
+
+    result = invoke("note", "glow", "Anything")
+
+    assert result.exit_code == 1
+    assert "not installed" in result.output
+
+
+def test_log_writes_a_line_and_today_reads_it_back(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    write = invoke("log", "a quick line")
+    read = invoke("log", "today")
+
+    log_file = ink_home / ".ink" / "logs" / "logging.txt"
+    assert write.exit_code == 0
+    assert "a quick line" in log_file.read_text(encoding="utf-8")
+    assert read.exit_code == 0
+    assert "a quick line" in read.output
+
+
+def test_log_today_is_friendly_when_nothing_was_written(
+    invoke: Callable[..., Result],
+) -> None:
+    result = invoke("log", "today")
+
+    assert result.exit_code == 0
+    assert "No logs yet" in result.output
+
+
+def test_log_list_and_search(invoke: Callable[..., Result]) -> None:
+    invoke("log", "bought milk")
+    invoke("log", "fixed the parser")
+
+    listed = invoke("log", "list")
+    found = invoke("log", "search", "parser")
+    missing = invoke("log", "search", "nothing-matches")
+
+    assert "bought milk" in listed.output
+    assert "fixed the parser" in listed.output
+    assert "parser" in found.output
+    assert "bought milk" not in found.output
+    assert "No log lines match" in missing.output
+
+
+def test_bare_log_shows_help(invoke: Callable[..., Result]) -> None:
+    result = invoke("log")
+
+    assert result.exit_code == 0
+    assert "today" in result.output
+    assert "search" in result.output
+
+
+def test_tui_refuses_a_non_interactive_terminal(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+
+    result = invoke("tui")
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output

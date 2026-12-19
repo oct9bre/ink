@@ -1,35 +1,50 @@
+"""Where Ink keeps things.
+
+Everything lives under ``~/.ink``; each kind of record gets a namespace
+directory inside it (``notes``, ``logs``). ``Config`` only resolves paths. It
+never touches the filesystem — that is ``Storage``'s job.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
 from pathlib import Path
-from dataclasses import dataclass,field
-from typing import ClassVar
 
 
-# fzf with custom size and appearance
-FZF_OPTIONS = [ 
-        'fzf',
-        '--height', '45%',          # 40% of terminal height
-        '--layout', 'reverse',       # Show at top
-        '--border', 'rounded',       # Nice border
-        '--prompt', '📝 Select Note: ',  # Custom prompt
-        '--preview', 'glow ~/.ink/notes/{}.md',  # Preview pane!
-    ]
-    
-@dataclass
+@dataclass(frozen=True)
 class Config:
-    """
-    This is Config Class which can do:
+    """Resolve the directory for one namespace.
 
-    Config directory name for the models like `notes` or `logs`
-
-    Config where evryrhing start, the source folder. `~/.ink`
-    
-    Config the path to the model directory like: `~/.ink/notes`
-
+    The base directory is computed on every access rather than at import time,
+    so a changed ``$HOME`` (tests, sandboxes) is respected.
     """
 
-    namespace:str  # like notes or logs
-    BASE_DIR: ClassVar[Path] = Path.home() / ".ink" # here where evryrhing start. the source folder.
-    # base_dir:Path = Path.home() / ".ink" 
-    pathdir:Path = field(init=False) # thw path to the namespace where it stores the models like ~/.ink/notes
+    namespace: str
 
-    def __post_init__(self):
-        self.pathdir = self.BASE_DIR / self.namespace
+    BASE_NAME = ".ink"
+
+    @property
+    def base_dir(self) -> Path:
+        return Path.home() / self.BASE_NAME
+
+    @property
+    def path(self) -> Path:
+        return self.base_dir / self.namespace
+
+
+def fzf_options(notes_dir: Path) -> list[str]:
+    """Command line for the fzf picker, previewing notes with glow."""
+    preview = f"glow '{notes_dir}/{{}}.md'"
+    return [
+        "fzf",
+        "--height",
+        "45%",
+        "--layout",
+        "reverse",
+        "--border",
+        "rounded",
+        "--prompt",
+        "📝 Select Note: ",
+        "--preview",
+        preview,
+    ]

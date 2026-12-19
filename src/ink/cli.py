@@ -1,100 +1,144 @@
+"""Ink's command line.
+
+`ink log "text"` appends a line; `ink log today` shows the day. `log` is one
+command that dispatches on its first word rather than a group, because a group
+callback argument would swallow the subcommand names.
+"""
+
+from __future__ import annotations
+
+import sys
+from typing import Annotated
+
 import typer
 
-# Initialize the main Typer application instance 
 app = typer.Typer(
     name="ink",
-    help="Ink CLI: A modern note-taking and management utility.",
-    add_completion=True,  # Automatically enables TAB-completion in Bash/Zsh
+    help="Ink CLI: a quiet place for notes and logs in the terminal.",
+    add_completion=True,
+    no_args_is_help=True,
 )
 
-# Sub-App for Notes (The nmcli style!)
-note_app = typer.Typer(help="Fast note management for the terminal.")
+note_app = typer.Typer(
+    help="Create, read, edit and delete notes.",
+    no_args_is_help=True,
+)
 app.add_typer(note_app, name="note")
 
-# Sub-App for Logs (The nmcli style!)
-log_app = typer.Typer(help="Quick log from your terminal.")
-app.add_typer(log_app, name="log")
+
+# --- note commands ---
 
 
-# --- Note Commands ---
-
-@note_app.command()  
-def new(name: str = typer.Argument(..., help="Note name to create a note")):
-    """Create a new note and open it in your editor."""    
+@note_app.command("new")
+def note_new(name: str = typer.Argument(..., help="Title of the note to create.")):
+    """Create a note and open it in your editor."""
     from .note.commands.new import create_note
+
     create_note(name)
 
-@note_app.command()  
-def edit(title: str = typer.Argument(..., help="Note name to edit a note")):
-    """Open a note in your default terminal editor."""
+
+@note_app.command("edit")
+def note_edit(title: str = typer.Argument(..., help="Title of the note to edit.")):
+    """Open an existing note in your editor."""
     from .note.commands.edit import edit_file
+
     edit_file(title)
 
-@note_app.command() 
-def delete(title: str = typer.Argument(..., help="Note name to delete a note")):
+
+@note_app.command("delete")
+def note_delete(title: str = typer.Argument(..., help="Title of the note to delete.")):
     """Delete a note."""
     from .note.commands.delete import delete_file
+
     delete_file(title)
 
 
-
-@note_app.command()
-def read(title: str = typer.Argument(..., help="Note name to read a note")):
-    """Read and display a note in the terminal."""
+@note_app.command("read")
+def note_read(title: str = typer.Argument(..., help="Title of the note to read.")):
+    """Read a note in the terminal."""
     from .note.commands.read import read_file
+
     read_file(title)
 
-@note_app.command()
-def glow(title: str = typer.Argument(..., help="Note name to veiw a note")):
-    """Read and display a note in the terminal using Glow."""
+
+@note_app.command("glow")
+def note_glow(title: str = typer.Argument(..., help="Title of the note to render.")):
+    """Render a note with glow."""
     from .note.commands.glow import glow_file
+
     glow_file(title)
 
-@note_app.command()
-def select():   
-    """Interactive fuzzy selection of notes (requires fzf)."""
+
+@note_app.command("select")
+def note_select():
+    """Pick a note with fzf and render it."""
     from .note.commands.select import fuzzy_select
+
     fuzzy_select()
 
 
-@note_app.command()
-def list():
-    """List all your notes in a beautiful table."""
+@note_app.command("list")
+def note_list():
+    """List all notes in a table."""
     from .note.commands.list import list_all
+
     list_all()
 
-# --- App Commands ---
+
+# --- log commands ---
+
+# One command rather than a group: `ink log "text"` has to accept arbitrary
+# text, and a group callback argument would swallow `today`/`list`/`search`.
+
+_LOG_HELP = (
+    "Text to append to today's log. Use `ink log today`, `ink log list`, "
+    "or `ink log search QUERY` to read it back."
+)
 
 
-@app.command()
+@app.command("log")
+def log_command(
+    ctx: typer.Context,
+    args: Annotated[list[str] | None, typer.Argument(help=_LOG_HELP)] = None,
+):
+    """Append a line to the log, or read it back."""
+    if not args:
+        typer.echo(ctx.get_help())
+        return
+
+    action, rest = args[0], args[1:]
+
+    if action == "today" and not rest:
+        from .log.commands.today import show_output
+
+        show_output()
+    elif action == "list" and not rest:
+        from .log.commands.show import list_logs
+
+        list_logs()
+    elif action == "search":
+        if not rest:
+            typer.echo("Error: `ink log search` needs a query.", err=True)
+            raise typer.Exit(code=2)
+        from .log.commands.show import search_logs
+
+        search_logs(" ".join(rest))
+    else:
+        from .log.commands.log import get_logging
+
+        get_logging(" ".join(args))
+
+
+# --- app commands ---
+
+
+@app.command("tui")
 def tui():
-    """Launch the beautiful interactive TUI."""
-    from ink.tui.app import InkTUI 
-    app = InkTUI()
-    app.run()
+    """Launch the interactive TUI."""
+    if not sys.stdout.isatty():
+        typer.echo("Error: `ink tui` needs an interactive terminal.", err=True)
+        raise typer.Exit(code=1)
 
+    from .tui.app import InkTUI
 
-
-
-# --- log Commands ---
-
-@log_app.command()
-def log(content: str = typer.Argument(..., help="Take a quick note.")):
-    """Quick note."""
-    from ink.log.commands.log import get_logging
-    get_logging(content)
-
-@log_app.command()
-def today():
-    from ink.log.commands.today import show_output
-    show_output()
-
-@log_app.command()
-def list():
-    pass
-
-@log_app.command()
-def search():
-    pass
-
-
+    InkTUI().run()

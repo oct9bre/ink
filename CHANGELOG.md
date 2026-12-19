@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `ink note new` no longer claims a brand-new note already exists. `Storage`
+  now reports whether it actually created the file.
+- `ink log "text"` works as documented. `log` is one command that dispatches on
+  its first word, so `ink log today`, `ink log list` and `ink log search QUERY`
+  read the log back without a nested `log log`.
+- `ink log today` no longer crashes on a fresh install; it creates the log
+  directory and says "No logs yet" instead.
+- Missing notes exit with status 1 for `read`, `edit`, `delete` and `glow`,
+  instead of printing and returning success.
+- `ink tui` refuses a non-interactive terminal instead of failing inside
+  Textual.
+- `note list` only lists `*.md` files, sorted.
+
+### Changed
+
+- `Config` exposes `base_dir` and `path`; the base directory is resolved on
+  access so a changed `$HOME` is respected.
+- `Storage` owns reading, writing, appending and deleting; `utils` keeps only
+  pure helpers (`slugify`, `log_parser`).
+- Slugs fold accents (`Café Résumé` → `cafe-resume`) instead of dropping them.
+- Log lines are formatted `YYYY-MM-DD HH:MM | text`.
+- Removed dead code: `main.py`, `log/commands/delete.py`, the unused `Display`
+  class, and the `glow_note_content` stub.
+
+### Added
+
+- `ink log list` and `ink log search QUERY`.
+- `python -m ink` entry point.
+- Real tests for config, storage, models, utils, rendering, editor, and the CLI
+  (44 tests).
+- README, MIT LICENSE, ruff and dev extras.
+
 ## v0.2.0
 
 ### Added

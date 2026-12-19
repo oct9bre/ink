@@ -1,27 +1,23 @@
-from ...core.render import display_note_content, display_error
-from ...core.models import Note
-from ...core.storage import Storage
-from ...core.config import Config
+"""Read a note in the terminal."""
+
+from __future__ import annotations
+
 import typer
 
-# ink read note-1
-def read_file(title:str):
-    
-    """Read and display a note in the terminal."""
-    note = Note(title)
+from ...core.config import Config
+from ...core.models import Note
+from ...core.render import display_error, display_note_content
+from ...core.storage import Storage
 
-    config = Config(note.space)
-    
-    storage = Storage(note.slug,config.pathdir)
+
+def read_file(title: str) -> None:
+    note = Note(title)
+    storage = Storage(note.slug, Config(note.space).path)
 
     try:
-        # 1. Ask the core layer for the data
-        content = storage.filepath.read_text(encoding="utf-8")
-        # 2. Pass the data to the UI renderer
-        display_note_content(storage.filepath.name, content)
-        
+        content = storage.read_text()
     except FileNotFoundError:
-        # 3. Gracefully handle expected core layer failures
         display_error(f"Note '{title}' not found.")
-        # 4. Exit with a non-zero code to communicate failure to the Unix shell
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from None
+
+    display_note_content(storage.filepath.name, content)

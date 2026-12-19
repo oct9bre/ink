@@ -1,34 +1,26 @@
+"""Small pure helpers: slugs and log line formatting."""
+
+from __future__ import annotations
+
 import re
+import unicodedata
 from datetime import datetime
-from pathlib import Path
-
-def slugify(text:str):
-    # Convert to lowercase and change spaces/underscores to hyphens
-    text = text.lower().strip()
-    # Remove all characters that aren't alphanumeric, spaces, or hyphens
-    text = re.sub(r'[^a-z0-9\s-]', '', text)
-    # Replace multiple spaces or hyphens with a single hyphen
-    text = re.sub(r'[\s-]+', '-', text)
-    return text
 
 
-def generate_filename(title:str):
-    return f'{title}.md'
+def slugify(text: str) -> str:
+    """Turn a title into a filename stem.
+
+    Accents are folded rather than dropped, so ``Café Résumé`` becomes
+    ``cafe-resume`` instead of ``caf-rsum``.
+    """
+    normalized = unicodedata.normalize("NFKD", text)
+    ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
+    ascii_text = ascii_text.lower().strip()
+    ascii_text = re.sub(r"[^a-z0-9\s-]", "", ascii_text)
+    ascii_text = re.sub(r"[\s_-]+", "-", ascii_text)
+    return ascii_text.strip("-")
 
 
-def log_parser(content:str,date:datetime) -> str:
-    return f"{date} | {content}"
-
-def log_finder(id:str):
-    pass 
-
-
-def write_file(content:str,filepath:Path):
-    with open(filepath,"a",encoding="utf-8") as file:
-        file.write(f'{content}\n') 
-
-def read_file(filepath:Path):
-    with open(filepath,"r", encoding="utf-8") as file:
-        content = file.read()
-        print(content)
-
+def log_parser(content: str, when: datetime) -> str:
+    """Format one log line. The date prefix keeps logs sortable and greppable."""
+    return f"{when:%Y-%m-%d %H:%M} | {content}"

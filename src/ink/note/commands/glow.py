@@ -1,37 +1,30 @@
-from ...core.models import Note
-from ...core.storage import Storage
-from ...core.config import Config
-from ...core.render import display_error
+"""Render a note with glow, if it is installed."""
+
+from __future__ import annotations
+
+import shutil
 import subprocess
-from pathlib import Path
 
-# ink read note-1
-# ink glow "file.md"
+import typer
 
-# ink glow file
+from ...core.config import Config
+from ...core.models import Note
+from ...core.render import display_error
+from ...core.storage import Storage
 
-def glow_file(title:str)-> None:
 
-    """Read and display a note in the terminal using Glow."""
-
+def glow_file(title: str) -> None:
     note = Note(title)
+    storage = Storage(note.slug, Config(note.space).path)
 
-    config = Config(note.space)
-    
-    storage = Storage(note.slug,config.pathdir)
+    if shutil.which("glow") is None:
+        display_error(
+            "'glow' is not installed. Get it from github.com/charmbracelet/glow"
+        )
+        raise typer.Exit(code=1)
 
-    command:list[str|Path] = ["glow",storage.filepath]
+    if not storage.file_exists():
+        display_error(f"Note '{title}' not found.")
+        raise typer.Exit(code=1)
 
-    try:
-        # Check if glow is installed before trying to run it
-        subprocess.run(["glow", "--version"], capture_output=True, check=True)
-        
-        # 1. Run Glow
-        subprocess.run(command)
-        
-    except FileNotFoundError:
-        display_error("'glow' is not installed! Install it from github.com/charmbracelet/glow")
-    except subprocess.CalledProcessError:
-        display_error("Glow encountered an error.")
-    except Exception as e:
-        display_error(str(e))
+    subprocess.run(["glow", str(storage.filepath)], check=False)

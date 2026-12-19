@@ -1,46 +1,57 @@
+"""Filesystem operations for a single file inside a directory.
+
+``Storage`` knows nothing about notes, logs, or ``~/.ink``. It receives a
+directory and a filename and does exactly what it is told. Callers decide what
+a missing file or a failed creation means.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
 from pathlib import Path
-from dataclasses import dataclass,field
+
+
 @dataclass
-class Storage:  
-    filename:str
-    dirpath:Path 
-    filepath:Path = field(init=False)
+class Storage:
+    filename: str
+    dirpath: Path
+    filepath: Path = field(init=False)
 
-   
-    def __post_init__(self):
-        self.filepath = self.__get_filepath()
-        
+    def __post_init__(self) -> None:
+        self.filepath = self.dirpath / self.filename
 
-    def __get_filepath(self) -> Path:
-        """Get the full file path."""
-        directory = self.dirpath
-        return directory / self.filename # this give us ~/.ink/notes/exemple.md
+    def create_dir(self) -> None:
+        """Create the parent directory if it does not exist."""
+        self.dirpath.mkdir(parents=True, exist_ok=True)
 
-    def create_dir(self) -> None: # i need to fix this bool it check for nothing? i think it should rise an error if file doenst exist
-        """Create a directory."""
-        directory = self.dirpath
-        directory.mkdir(parents=True, exist_ok=True)
-    
-    def create_file(self) -> None:
-        """Create a file."""
-        file = self.filepath
-        file.touch() 
+    def create_file(self) -> bool:
+        """Create the file if missing.
 
-    def dir_exist(self) -> bool:
-        directory = self.dirpath
-        if not directory.exists():
+        Returns ``True`` only when this call actually created it, so callers can
+        tell a new record from an existing one.
+        """
+        if self.filepath.exists():
             return False
-        return True     
-
-    def file_exist(self) -> bool:
-        file = self.filepath
-        if not file.exists():
-            return False
+        self.filepath.touch()
         return True
 
+    def dir_exists(self) -> bool:
+        return self.dirpath.exists()
 
+    def file_exists(self) -> bool:
+        return self.filepath.exists()
 
+    def read_text(self) -> str:
+        """Read the file, letting ``FileNotFoundError`` reach the caller."""
+        return self.filepath.read_text(encoding="utf-8")
 
+    def write_text(self, content: str) -> None:
+        self.filepath.write_text(content, encoding="utf-8")
 
-        
+    def append_line(self, line: str) -> None:
+        """Append one line, adding the newline the caller should not have to."""
+        with self.filepath.open("a", encoding="utf-8") as handle:
+            handle.write(line if line.endswith("\n") else f"{line}\n")
 
+    def delete(self) -> None:
+        self.filepath.unlink()
