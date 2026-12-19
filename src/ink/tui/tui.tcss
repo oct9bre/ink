@@ -1,0 +1,105 @@
+Screen {
+    background: #1a1b26;
+    color: #c0caf5;
+}
+Header {
+    background: #24283b;
+    color: #7aa2f7;
+}
+Footer {
+    background: #24283b;
+}
+
+#sidebar {
+    width: 28;
+    border-right: solid #414868;
+    background: #1f2335;
+}
+#sidebar.-hidden {
+    display: none;
+}
+SidebarHandle.-hidden {
+    display: none;
+}
+SidebarHandle {
+    width: 1;
+    background: #414868;
+    color: #7aa2f7;
+}
+SidebarHandle:hover {
+    background: #7aa2f7;
+}
+
+#note-list {
+    height: 1fr;
+    background: #1f2335;
+}
+#note-list > ListItem {
+    padding: 0 1;
+}
+#note-list > ListItem.--highlight {
+    background: #2e3c64;
+    color: #e0e6ff;
+}
+
+#work_area {
+    width: 1fr;
+    background: #1a1b26;
+}
+#editor {
+    height: 1fr;
+    background: #1a1b26;
+    color: #c0caf5;
+    border: none;
+}
+#status {
+    height: 1;
+    padding: 0 1;
+    background: #1f2335;
+    color: #7a88a8;
+}
+
+CommandPalette {
+    align: center middle;
+}
+#palette-container {
+    width: 50%;
+    height: auto;
+    max-height: 70%;
+    background: #1f2335;
+    border: solid #7aa2f7;
+    padding: 1;
+}
+#palette-list {
+    height: auto;
+    background: #1f2335;
+}
+
+NewNoteScreen {
+    align: center middle;
+}
+#new-note-container {
+    width: 50%;
+    height: auto;
+    background: #1f2335;
+    border: solid #7aa2f7;
+    padding: 1 2;
+}
+#new-note-title {
+    margin-top: 1;
+}
+
+#replay-body {
+    height: 1fr;
+}
+#replay-meta {
+    height: 1;
+    padding: 0 1;
+    background: #1f2335;
+    color: #7aa2f7;
+}
+#replay-text {
+    height: 1fr;
+    padding: 1 2;
+    background: #1a1b26;
+}

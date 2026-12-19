@@ -30,10 +30,17 @@
 
 ### Added
 
+- The Textual TUI is now a real writing space: sidebar of notes, `TextArea`
+  editor, new-note prompt, command palette, save on `Ctrl+S` and on exit.
+  Edits are recorded through `recho-cli` as position-aware events in a
+  `<slug>.story` sidecar; `Ctrl+R` (or `ink note replay TITLE`) plays them
+  back, with pause and seek. External edits reset the recording instead of
+  replaying a history that no longer matches the note.
 - `ink log list` and `ink log search QUERY`.
+- `ink note replay TITLE`.
 - `python -m ink` entry point.
-- Real tests for config, storage, models, utils, rendering, editor, and the CLI
-  (44 tests).
+- Real tests for config, storage, models, utils, rendering, editor, the
+  recording bridge, the TUI and the CLI (63 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

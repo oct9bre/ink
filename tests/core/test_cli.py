@@ -181,3 +181,49 @@ def test_tui_refuses_a_non_interactive_terminal(
 
     assert result.exit_code == 1
     assert "interactive terminal" in result.output
+
+
+def test_note_replay_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> None:
+    result = invoke("note", "replay", "Ghost")
+
+    assert result.exit_code == 1
+    assert "not found" in result.output
+
+
+def test_note_replay_without_a_recording_exits_nonzero(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "silent.md").write_text("never recorded", encoding="utf-8")
+
+    result = invoke("note", "replay", "Silent")
+
+    assert result.exit_code == 1
+    assert "No recording" in result.output
+
+
+def test_note_replay_refuses_a_non_interactive_terminal(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from recho import ActionType, EchoEvent, Story, StoryHeader, StoryStorage
+
+    monkeypatch.setattr("sys.stdout.isatty", lambda: False)
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    note = notes / "written.md"
+    note.write_text("a", encoding="utf-8")
+    StoryStorage.save(
+        Story(
+            header=StoryHeader(title="written"),
+            events=[EchoEvent(0.0, ActionType.INSERT, "a", position=0)],
+        ),
+        note.with_suffix(".story"),
+    )
+
+    result = invoke("note", "replay", "Written")
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output

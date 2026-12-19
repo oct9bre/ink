@@ -38,6 +38,7 @@ ink note list                    # every note, as a table
 ink note delete "Meeting Notes"
 ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed
+ink note replay "Meeting Notes"  # watch how the note was written
 ```
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
@@ -64,8 +65,28 @@ Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 ink tui
 ```
 
-An early Textual prototype: a sidebar, a writing pane, and a command palette.
-It needs an interactive terminal and refuses to start when piped.
+A Textual writing space: the sidebar lists your notes (newest first), and the
+editor records how each note is written using the `recho-cli` engine. Every
+edit becomes an event with its position and timing, stored beside the note as
+`<slug>.story`. Replay shows the note being written again — the pauses
+included.
+
+| Key | Action |
+| --- | --- |
+| `Ctrl+N` | New note (title prompt) |
+| `Ctrl+S` | Save the note and its `.story` sidecar |
+| `Ctrl+R` | Replay how the current note was written |
+| `Ctrl+P` | Command palette |
+| `Ctrl+B` | Toggle the sidebar |
+
+Switching notes or quitting saves unsaved changes. If a note was edited
+outside Ink and no longer matches its recording, the next session starts a
+fresh recording from the current text rather than replaying something that
+never happened.
+
+Replay keys: `Space` pause/resume, `←`/`→` seek ten events, `r` restart,
+`q`/`Esc` close. It needs an interactive terminal and refuses to start when
+piped.
 
 ## Storage
 
@@ -73,7 +94,7 @@ Everything is plain files, safe to read, grep, sync, or delete:
 
 ```text
 ~/.ink/
-├── notes/      one Markdown file per note
+├── notes/      one Markdown file per note, plus <slug>.story recordings
 └── logs/       logging.txt, one line per entry
 ```
 
@@ -92,7 +113,8 @@ ruff check src tests
 ## Exit codes
 
 - `0` — success
-- `1` — missing note, missing optional tool, or non-interactive `tui`
+- `1` — missing note or recording, missing optional tool, or a non-interactive
+  `tui` / `note replay`
 - `2` — malformed command line
 
 ## License

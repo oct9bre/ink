@@ -85,6 +85,14 @@ def note_list():
     list_all()
 
 
+@note_app.command("replay")
+def note_replay(title: str = typer.Argument(..., help="Title of the note to replay.")):
+    """Replay how a note was written."""
+    from .note.commands.replay import replay_note
+
+    replay_note(title)
+
+
 # --- log commands ---
 
 # One command rather than a group: `ink log "text"` has to accept arbitrary
