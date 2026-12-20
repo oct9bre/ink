@@ -20,6 +20,8 @@
   `App.release_mouse()`; the sidebar divider is now a self-contained drag
   handle using the widget-level `capture_mouse()`/`release_mouse()` pair.
 - `note list` only lists `*.md` files, sorted.
+- Local personal dot-directories (`.chatlog/`, `.journal/`, `.lecture/`) are
+  no longer tracked or published; they stay on disk and are ignored by git.
 - CLI audit fixes: unreadable files, invalid UTF-8 and directory paths where
   files are expected now print a clear error and exit 1 instead of a
   traceback; `ink --version` works; editor/optional-tool failures exit

@@ -41,5 +41,9 @@ Thumbs.db
 *.swp
 *.swo
 
-# Personal symlink into ~/Documents, kept local
-.lecture/cheats.md
+# =========================
+# 6. Personal Notes (kept local)
+# =========================
+.chatlog/
+.journal/
+.lecture/
