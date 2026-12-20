@@ -34,15 +34,27 @@
 
 ### Added
 
-- Rich colour across the TUI: badge-style top-bar status pills, per-tag chip
-  colours in the sidebar and tag panel, level-coloured outline entries,
-  coloured metadata/links, colour-coded footer key badges, and a custom
-  `TextAreaTheme` with Markdown highlighting for headings, tags, links,
-  tasks, code and emphasis (plus a colourful cursor/selection).
+- Muted, card-styled TUI: the three panes are inset rounded cards on a deep
+  navy background with thin low-contrast borders. The top bar is a calm
+  pencil/version/path/status line and the footer is plain muted key hints
+  instead of bright badges.
+- Sidebar refinements: `▤ NOTES` and `◈ TAGS` headings, per-note file markers,
+  tinted dark `#tag` chips with bright text, a bordered search field and a
+  separate boxed tag card; the resizable divider remains.
+- Context refinements: `Word Count: N words` formatting, muted uppercase
+  section labels, a small node-link glyph graph for linked notes (boxes
+  joined by box-drawing lines; hollow nodes for missing targets), and a
+  subdued heading outline.
+- `Ctrl+T` toggles a rendered Markdown preview of the note in the editor
+  card (`Ctrl+T` again returns to editing; the footer hint changes to
+  `Edit`).
+- Custom `TextAreaTheme` with Markdown syntax highlighting for headings,
+  tags, links, tasks, code and emphasis, plus a tinted cursor line and
+  selection; per-tag tints are shared with the sidebar and tag card.
 - The TUI is now a three-pane writing space: a sidebar with search, per-note
   time/tags and a tag summary; the `TextArea` editor under the note's filename;
-  and a context pane with created/modified dates, word count, `[[wikilink]]`
-  links and a Markdown outline. The right pane hides below 110 columns. A top
+  and a context pane with created/modified dates, word count, linked-note
+  graph and a Markdown outline. The right pane hides below 110 columns. A top
   bar shows the notes path and saved/edited state; `Ctrl+F` searches notes by
   title, content or tag and `Ctrl+Q` quits.
 - The Textual TUI is now a real writing space: sidebar of notes, `TextArea`
@@ -55,7 +67,7 @@
 - `ink note replay TITLE`.
 - `python -m ink` entry point.
 - Real tests for config, storage, models, utils, rendering, editor, the
-  recording bridge, the TUI and the CLI (74 tests).
+  recording bridge, the TUI, the link graph and the palette (79 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

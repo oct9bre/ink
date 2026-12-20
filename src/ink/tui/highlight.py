@@ -13,6 +13,8 @@ import zlib
 
 from textual.widgets import TextArea
 
+from .theme import TAG_PALETTE
+
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})(?:\s|$)")
 _BULLET_RE = re.compile(r"^(\s*)([-*+]|\d+\.)(\s+)")
@@ -30,7 +32,7 @@ _LINK_RE = re.compile(
 _TAG_RE = re.compile(r"(?<![\w#])#([A-Za-z][\w-]*[\w]|[A-Za-z])")
 _INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 
-TAG_STYLE_COUNT = 8
+TAG_STYLE_COUNT = len(TAG_PALETTE)
 
 
 def _tag_style(tag: str) -> str:

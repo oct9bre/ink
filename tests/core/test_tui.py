@@ -6,10 +6,11 @@ from pathlib import Path
 
 from recho import ActionType, EchoEvent, Story, StoryHeader, StoryStorage
 from textual.events import MouseMove
-from textual.widgets import Input, Label, ListView, Static, TextArea
+from textual.widgets import Input, Label, ListView, Markdown, Static, TextArea
 
 from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen, SidebarHandle
 from ink.tui.replay import ReplayScreen
+from ink.tui.theme import GREEN
 
 
 def write_note(home: Path, name: str, text: str) -> Path:
@@ -172,7 +173,7 @@ def test_mouse_release_does_not_crash_and_handle_resizes_sidebar(
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             sidebar = app.query_one("#sidebar")
-            assert sidebar.outer_size.width == 32
+            assert sidebar.outer_size.width == 34
 
             # A plain click used to raise AttributeError in App.on_mouse_up,
             # because Textual 8 has no App.release_mouse().
@@ -185,11 +186,13 @@ def test_mouse_release_does_not_crash_and_handle_resizes_sidebar(
             # Dragging away from the 1-column handle must keep resizing it.
             await pilot._post_mouse_events([MouseMove], offset=(40, 3))
             await pilot.pause()
-            assert sidebar.outer_size.width == 40
+            # The card starts one column in (its left margin), so a pointer at
+            # screen column 40 makes it 39 columns wide.
+            assert sidebar.outer_size.width == 39
 
             assert await pilot.mouse_up(handle)
             assert app.mouse_captured is None
-            assert sidebar.outer_size.width == 40
+            assert sidebar.outer_size.width == 39
 
     asyncio.run(scenario())
 
@@ -262,7 +265,9 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             assert "~/.ink/notes" in top
             assert "● saved" in top
             top_static = app.query_one("#topbar", Static)
-            assert any(" on " in str(span.style) for span in top_static.content.spans)
+            assert any(
+                GREEN in str(span.style) for span in top_static.content.spans
+            )
             editor = app.query_one("#editor", TextArea)
             assert editor.theme == "ink"
             assert "hydro.md" in widget_text(app.query_one("#note-title", Label))
@@ -272,11 +277,12 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
 
             right = widget_text(app.query_one("#right-content", Static))
             assert "QUICK METADATA" in right
-            assert "Words" in right
+            assert "Word Count: 11 words" in right
             assert "LINKED NOTES" in right
             assert "◆ hydro" in right
             assert "basin-map" in right
             assert "missing (missing)" in right
+            assert "╭" in right and "┬" in right and "│" in right
             assert "OUTLINE" in right
             assert "# Hydro" in right
             assert "## Method" in right
@@ -300,6 +306,40 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             await pilot.press("ctrl+s")
             await pilot.pause()
             assert "● saved" in widget_text(app.query_one("#topbar", Static))
+
+    asyncio.run(scenario())
+
+
+def test_preview_toggles_between_editor_and_markdown(ink_home: Path) -> None:
+    note = write_note(ink_home, "preview.md", "# Title\n\nHello **world**\n")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            editor = app.query_one("#editor", TextArea)
+            preview = app.query_one("#preview", Markdown)
+            footer = app.query_one("#bottombar", Static)
+
+            assert editor.display and not preview.display
+            assert "[^T] Preview" in widget_text(footer)
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.2)
+            assert app._previewing
+            assert not editor.display and preview.display
+            assert preview._markdown == note.read_text(encoding="utf-8")
+            assert "[^T] Edit" in widget_text(footer)
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.2)
+            assert not app._previewing
+            assert editor.display and not preview.display
+            assert "[^T] Preview" in widget_text(footer)
+
+            await pilot.press("x")
+            await pilot.pause()
+            assert editor.text.endswith("x")
 
     asyncio.run(scenario())
 

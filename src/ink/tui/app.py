@@ -8,7 +8,6 @@ its ``.story`` sidecar beside it. Replay opens ``ReplayScreen``.
 
 from __future__ import annotations
 
-import zlib
 from datetime import datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -21,7 +20,7 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.events import MouseDown, MouseMove, MouseUp, Resize
 from textual.screen import ModalScreen
 from textual.widget import Widget
-from textual.widgets import Input, Label, ListItem, ListView, Static, TextArea
+from textual.widgets import Input, Label, ListItem, ListView, Markdown, Static, TextArea
 from textual.widgets.text_area import TextAreaTheme
 
 from ..core.config import Config
@@ -36,40 +35,36 @@ from .context import (
     word_count,
 )
 from .echo import Session, open_session, record_change, save_session
+from .graph import link_graph
 from .highlight import MarkdownTextArea
-
-TAG_COLORS: tuple[str, ...] = (
-    "#7aa2f7",
-    "#9ece6a",
-    "#e0af68",
-    "#bb9af7",
-    "#7dcfff",
-    "#ff9e64",
-    "#f7768e",
-    "#73daca",
+from .theme import (
+    BLUE,
+    CURSOR_LINE,
+    CYAN,
+    DIM,
+    EDITOR_BG,
+    FAINT,
+    GREEN,
+    MAGENTA,
+    ORANGE,
+    SELECTION_BG,
+    TAG_PALETTE,
+    TEAL,
+    TEXT,
+    TEXT_BRIGHT,
+    YELLOW,
+    tag_chip,
 )
-
-BLUE = "#7aa2f7"
-CYAN = "#7dcfff"
-GREEN = "#9ece6a"
-YELLOW = "#e0af68"
-ORANGE = "#ff9e64"
-RED = "#f7768e"
-MAGENTA = "#bb9af7"
-FG = "#c0caf5"
-DIM = "#7a88a8"
-BG = "#1a1b26"
-SURFACE = "#24283b"
 
 INK_TEXTAREA_THEME = TextAreaTheme(
     name="ink",
-    base_style=Style(color=FG, bgcolor=BG),
-    gutter_style=Style(color="#565f89", bgcolor="#16161e"),
-    cursor_style=Style(color=BG, bgcolor=CYAN),
-    cursor_line_style=Style(bgcolor=SURFACE),
-    cursor_line_gutter_style=Style(color=BLUE, bgcolor=SURFACE),
+    base_style=Style(color=TEXT, bgcolor=EDITOR_BG),
+    gutter_style=Style(color=FAINT, bgcolor=EDITOR_BG),
+    cursor_style=Style(color=EDITOR_BG, bgcolor=CYAN),
+    cursor_line_style=Style(bgcolor=CURSOR_LINE),
+    cursor_line_gutter_style=Style(color=DIM, bgcolor=CURSOR_LINE),
     bracket_matching_style=Style(bold=True, color=YELLOW),
-    selection_style=Style(color="#ffffff", bgcolor="#3d59a1"),
+    selection_style=Style(color=TEXT_BRIGHT, bgcolor=SELECTION_BG),
     syntax_styles={
         "md.h1": Style(bold=True, color=BLUE),
         "md.h2": Style(bold=True, color=CYAN),
@@ -77,26 +72,22 @@ INK_TEXTAREA_THEME = TextAreaTheme(
         "md.h4": Style(bold=True, color=GREEN),
         "md.h5": Style(bold=True, color=YELLOW),
         "md.h6": Style(bold=True, color=ORANGE),
-        "md.bold": Style(bold=True, color=ORANGE),
+        "md.bold": Style(bold=True, color="#e8b27a"),
         "md.italic": Style(italic=True, color=MAGENTA),
-        "md.code": Style(color=GREEN, bgcolor=SURFACE),
-        "md.codeblock": Style(color="#73daca"),
-        "md.fence": Style(color="#565f89"),
+        "md.code": Style(color=GREEN, bgcolor="#18202e"),
+        "md.codeblock": Style(color=TEAL),
+        "md.fence": Style(color=FAINT),
         "md.link": Style(color=CYAN, underline=True),
         "md.quote": Style(italic=True, color=DIM),
         "md.bullet": Style(bold=True, color=BLUE),
         "md.task_done": Style(bold=True, color=GREEN),
         "md.task_todo": Style(bold=True, color=YELLOW),
         **{
-            f"md.tag_{index}": Style(bold=True, color=color)
-            for index, color in enumerate(TAG_COLORS)
+            f"md.tag_{index}": Style(color=fg)
+            for index, (fg, _bg) in enumerate(TAG_PALETTE)
         },
     },
 )
-
-
-def _tag_color(tag: str) -> str:
-    return TAG_COLORS[zlib.crc32(tag.casefold().encode()) % len(TAG_COLORS)]
 
 
 def _ink_version() -> str:
@@ -123,6 +114,7 @@ class CommandPalette(ModalScreen[str | None]):
         ("new", "New note"),
         ("save", "Save note"),
         ("replay", "Replay note"),
+        ("preview", "Toggle preview"),
         ("sidebar", "Toggle sidebar"),
         ("quit", "Quit"),
     ]
@@ -213,6 +205,7 @@ class InkTUI(App):
         ("ctrl+n", "new_note", "New"),
         ("ctrl+s", "save_note", "Save"),
         ("ctrl+r", "replay_note", "Replay"),
+        ("ctrl+t", "toggle_preview", "Preview"),
         ("ctrl+p", "show_palette", "Commands"),
         ("ctrl+q", "quit", "Quit"),
     ]
@@ -228,6 +221,7 @@ class InkTUI(App):
         self._search_query = ""
         self._note_text: dict[Path, str] = {}
         self._note_tags: dict[Path, list[str]] = {}
+        self._previewing = False
 
     # --- layout ---------------------------------------------------------
 
@@ -235,11 +229,14 @@ class InkTUI(App):
         self._scan_notes()
 
         yield Static(Text(""), id="topbar")
-        with Horizontal():
+        with Horizontal(id="main-panes"):
             with Container(id="sidebar"):
-                yield Label("NOTES", classes="panel-title")
+                yield Label(
+                    Text.assemble(("▤ ", FAINT), ("NOTES", f"bold {DIM}")),
+                    classes="panel-title",
+                )
                 yield Input(
-                    placeholder="search notes... [ctrl+f]",
+                    placeholder="search notes...  [ctrl+f]",
                     id="note-search",
                 )
                 yield ListView(
@@ -258,6 +255,7 @@ class InkTUI(App):
                     soft_wrap=True,
                     placeholder="Press Ctrl+N to start a note, or pick one on the left.",
                 )
+                yield Markdown("", id="preview")
             with Vertical(id="right-panel"):
                 yield Static(Text(""), id="right-content")
         yield Static(self._bottombar_text(), id="bottombar")
@@ -266,6 +264,7 @@ class InkTUI(App):
         editor = self.query_one("#editor", TextArea)
         editor.register_theme(INK_TEXTAREA_THEME)
         editor.theme = "ink"
+        self.query_one("#preview", Markdown).display = False
         if self.notes:
             list_view = self.query_one("#note-list", ListView)
             list_view.index = 0
@@ -314,17 +313,24 @@ class InkTUI(App):
         except OSError:
             when = ""
         if when:
-            meta.append(when, style=CYAN)
-        for tag in self._note_tags.get(path, [])[:2]:
-            if meta.plain:
-                meta.append("  ")
-            meta.append(f"#{tag}", style=f"bold {_tag_color(tag)}")
+            meta.append(when, style=DIM)
+        tags = self._note_tags.get(path, [])[:2]
+        if when and tags:
+            meta.append("  ")
+        for index, tag in enumerate(tags):
+            if index:
+                meta.append(" ")
+            meta.append(f" #{tag} ", style=tag_chip(tag))
         return meta
 
     def _note_item(self, path: Path, now: datetime | None = None) -> ListItem:
         return ListItem(
             Vertical(
-                Label(path.stem, classes="note-name", markup=False),
+                Horizontal(
+                    Label("▸", classes="note-icon", markup=False),
+                    Label(path.stem, classes="note-name", markup=False),
+                    classes="note-row",
+                ),
                 Static(self._note_meta(path, now), classes="note-meta"),
                 classes="note-body",
             )
@@ -371,102 +377,94 @@ class InkTUI(App):
 
     def _update_chrome(self) -> None:
         self.query_one("#topbar", Static).update(self._topbar_text())
+        self.query_one("#bottombar", Static).update(self._bottombar_text())
         title = Text()
-        title.append("▎ ", style=f"bold {BLUE}")
+        title.append("▸ ", style=FAINT)
         if self.current_path is None:
             title.append("no note", style=DIM)
         else:
-            color = YELLOW if self._is_dirty() else FG
+            color = YELLOW if self._is_dirty() else TEXT
             title.append(self.current_path.name, style=f"bold {color}")
         self.query_one("#note-title", Label).update(title)
         self.query_one("#right-content", Static).update(self._right_panel_text())
 
     def _topbar_text(self) -> Text:
         bar = Text()
-        bar.append(" ✎ ink ", style=f"bold {BG} on {BLUE}")
-        bar.append(f"v{_ink_version()}", style=f"bold {MAGENTA}")
-        bar.append("  ")
-        bar.append(_display_path(Config("notes").path), style=f"bold {CYAN}")
-        bar.append("  ")
+        bar.append("✎ ", style=f"bold {BLUE}")
+        bar.append("ink", style=f"bold {BLUE}")
+        bar.append(f" v{_ink_version()}", style=DIM)
+        bar.append("   ")
+        bar.append(_display_path(Config("notes").path), style=TEXT)
+        bar.append("   ")
         if self.session is None or self.current_path is None:
-            bar.append(" ● no note ", style=f"bold {FG} on #414868")
+            bar.append("● no note", style=DIM)
         elif self._is_dirty():
-            bar.append(" ● edited ", style=f"bold {BG} on {YELLOW}")
+            bar.append("● edited", style=YELLOW)
         else:
-            bar.append(" ● saved ", style=f"bold {BG} on {GREEN}")
+            bar.append("● saved", style=GREEN)
         return bar
 
     def _bottombar_text(self) -> Text:
         bar = Text()
         hints = (
-            ("[^N]", "New", GREEN),
-            ("[^F]", "Search", CYAN),
-            ("[^S]", "Save", YELLOW),
-            ("[^R]", "Replay", MAGENTA),
-            ("[^P]", "Commands", BLUE),
-            ("[^B]", "Sidebar", ORANGE),
-            ("[^Q]", "Quit", RED),
+            ("[^N]", "New"),
+            ("[^F]", "Search"),
+            ("[^S]", "Save"),
+            ("[^R]", "Replay"),
+            ("[^T]", "Edit" if self._previewing else "Preview"),
+            ("[^P]", "Commands"),
+            ("[^B]", "Sidebar"),
+            ("[^Q]", "Quit"),
         )
-        for index, (key, label, color) in enumerate(hints):
+        for index, (key, label) in enumerate(hints):
             if index:
                 bar.append(" ")
-            bar.append(f" {key} ", style=f"bold {BG} on {color}")
-            bar.append(f"{label} ", style=f"bold {color}")
+            bar.append(key, style="#929eb5")
+            bar.append(f" {label}", style=DIM)
         return bar
 
     def _right_panel_text(self) -> Text:
         content = Text()
         path = self.current_path
         if path is None or self.session is None:
-            content.append("▍ ", style=f"bold {CYAN}")
-            content.append("No note open\n", style=f"bold {CYAN}")
-            content.append("Ctrl+N creates one.", style="#565f89")
+            content.append("No note open\n", style=f"bold {TEXT}")
+            content.append("Ctrl+N creates one.", style=FAINT)
             return content
 
         text = self.session.recorder.buffer
         stat = path.stat() if path.exists() else None
+        section = f"bold {DIM}"
 
-        content.append("▍ ", style=f"bold {CYAN}")
-        content.append("QUICK METADATA\n", style=f"bold {CYAN}")
+        content.append("QUICK METADATA\n", style=section)
         if stat is not None:
             created = self._created_timestamp(path, stat)
-            content.append("Created   ", style=f"bold {MAGENTA}")
-            content.append(format_note_date(created) + "\n", style=FG)
-            content.append("Modified  ", style=f"bold {CYAN}")
-            content.append(format_note_time(stat.st_mtime) + "\n", style=FG)
-        content.append("Words     ", style=f"bold {YELLOW}")
-        content.append(f"{word_count(text)}\n", style=f"bold {ORANGE}")
+            content.append("Created    ", style=DIM)
+            content.append(format_note_date(created) + "\n", style=TEXT)
+            content.append("Modified   ", style=DIM)
+            content.append(format_note_time(stat.st_mtime) + "\n", style=TEXT)
+        content.append("Word Count: ", style=DIM)
+        content.append(f"{word_count(text)} words\n", style=TEXT)
 
-        content.append("\n▍ ", style=f"bold {GREEN}")
-        content.append("LINKED NOTES\n", style=f"bold {GREEN}")
+        content.append("\nLINKED NOTES\n", style=section)
         links = extract_links(text)
         known = {note.stem.casefold(): note.stem for note in self.notes}
         if links:
-            content.append("◆ ", style=f"bold {YELLOW}")
-            content.append(f"{path.stem}\n", style=f"bold {YELLOW}")
-            for index, target in enumerate(links):
-                branch = "└─" if index == len(links) - 1 else "├─"
-                resolved = known.get(target.casefold())
-                content.append(f"  {branch} ", style=BLUE)
-                if resolved:
-                    content.append(resolved + "\n", style=f"bold {GREEN}")
-                else:
-                    content.append(f"{target} ", style=RED)
-                    content.append("(missing)\n", style="italic #565f89")
+            content.append_text(
+                link_graph(path.stem, links, known, max_width=30, max_links=4)
+            )
         else:
             content.append("No linked notes\n", style=DIM)
-            content.append("Use [[note-name]] to link.\n", style="#565f89")
+            content.append("Use [[note-name]] to link.\n", style=FAINT)
 
-        content.append("\n▍ ", style=f"bold {YELLOW}")
-        content.append("OUTLINE\n", style=f"bold {YELLOW}")
+        content.append("\nOUTLINE\n", style=section)
         headings = extract_headings(text)
         if headings:
-            level_colors = (BLUE, MAGENTA, CYAN, GREEN, YELLOW, ORANGE)
+            level_colors = (BLUE, CYAN, MAGENTA, GREEN, YELLOW, ORANGE)
             for level, title in headings:
                 color = level_colors[min(level, 6) - 1]
-                content.append("  " * max(0, level - 1), style="#565f89")
+                content.append("  " * max(0, level - 1), style=FAINT)
                 content.append("#" * level + " ", style=f"bold {color}")
-                style = f"bold {color}" if level <= 2 else color
+                style = f"bold {TEXT}" if level == 1 else TEXT
                 content.append(title + "\n", style=style)
         else:
             content.append("No headings yet\n", style=DIM)
@@ -474,8 +472,7 @@ class InkTUI(App):
 
     def _update_tag_panel(self) -> None:
         panel = Text()
-        panel.append("▍ ", style=f"bold {MAGENTA}")
-        panel.append("TAGS\n", style=f"bold {MAGENTA}")
+        panel.append("◈ TAGS\n", style=f"bold {DIM}")
 
         counts: dict[str, tuple[str, int]] = {}
         for path in self.notes:
@@ -494,10 +491,10 @@ class InkTUI(App):
                 counts.values(),
                 key=lambda item: (-item[1], item[0].casefold()),
             )
-            for tag, _count in ordered:
-                color = _tag_color(tag)
-                panel.append(f" #{tag} ", style=f"bold {BG} on {color}")
-                panel.append(" ")
+            for index, (tag, _count) in enumerate(ordered):
+                if index:
+                    panel.append(" ")
+                panel.append(f" #{tag} ", style=tag_chip(tag))
 
         self.query_one("#tag-panel", Static).update(panel)
 
@@ -536,7 +533,10 @@ class InkTUI(App):
         if index is None or not 0 <= index < len(self.visible_notes):
             index = 0
         self.load_note(self.visible_notes[index])
-        self.query_one("#editor", TextArea).focus()
+        if self._previewing:
+            self.query_one("#preview", Markdown).focus()
+        else:
+            self.query_one("#editor", TextArea).focus()
 
     def on_key(self, event) -> None:
         if event.key != "escape":
@@ -547,6 +547,8 @@ class InkTUI(App):
         event.stop()
         if search.value:
             search.value = ""
+        elif self._previewing:
+            self.query_one("#preview", Markdown).focus()
         else:
             self.query_one("#editor", TextArea).focus()
 
@@ -568,7 +570,13 @@ class InkTUI(App):
         editor.disabled = False
         editor.load_text(self.session.recorder.buffer)
         editor.move_cursor(editor.document.end)
-        editor.focus()
+        if self._previewing:
+            self._refresh_preview()
+            preview = self.query_one("#preview", Markdown)
+            if preview.display:
+                preview.focus()
+        else:
+            editor.focus()
         self._sync_list_selection()
         self._update_chrome()
 
@@ -616,6 +624,8 @@ class InkTUI(App):
         record_change(self.session.recorder, text)
         self._note_text[self.current_path] = text
         self._note_tags[self.current_path] = extract_tags(text)
+        if self._previewing:
+            self._refresh_preview()
         self._update_chrome()
         self._update_tag_panel()
 
@@ -662,6 +672,8 @@ class InkTUI(App):
         storage.create_file()
         path = storage.filepath
 
+        if self._previewing:
+            self.action_toggle_preview()
         self._cache_note(path, "")
         self.notes.insert(0, path)
         self._search_query = ""
@@ -671,6 +683,27 @@ class InkTUI(App):
         self._rebuild_note_list(select_path=path)
         self.load_note(path)
         self._update_tag_panel()
+
+    def _refresh_preview(self) -> None:
+        if self.session is None:
+            return
+        self.query_one("#preview", Markdown).update(self.session.recorder.buffer)
+
+    def action_toggle_preview(self) -> None:
+        if self.session is None or self.current_path is None:
+            self.notify("No note open.", severity="warning")
+            return
+        self._previewing = not self._previewing
+        editor = self.query_one("#editor", TextArea)
+        preview = self.query_one("#preview", Markdown)
+        editor.display = not self._previewing
+        preview.display = self._previewing
+        if self._previewing:
+            self._refresh_preview()
+            preview.focus()
+        else:
+            editor.focus()
+        self._update_chrome()
 
     def action_replay_note(self) -> None:
         if self.session is None or self.current_path is None:
@@ -701,6 +734,8 @@ class InkTUI(App):
             self.action_save_note()
         elif command == "replay":
             self.action_replay_note()
+        elif command == "preview":
+            self.action_toggle_preview()
         elif command == "sidebar":
             self.action_toggle_sidebar()
         elif command == "quit":

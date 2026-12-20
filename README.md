@@ -65,29 +65,34 @@ Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 ink tui
 ```
 
-A Textual writing space with three panes:
+A Textual writing space with three inset, rounded, bordered cards on a muted
+deep-navy background:
 
-- **Sidebar** — notes newest first with their time and tags, a search box
-  (`Ctrl+F`) that filters by title, content and tags, and a tag summary.
-  Tags are `#hashtags` in note text; headings and code are ignored.
+- **Sidebar** — `▤ NOTES` heading, a bordered search box (`Ctrl+F`) that
+  filters by title, content and tags, and notes newest first with a file
+  marker, their time and tinted `#tag` chips. A separate `◈ TAGS` card sits at
+  the bottom. Tags are `#hashtags` in note text; headings and code are
+  ignored. Drag the divider to resize the sidebar.
 - **Editor** — the `MarkdownTextArea`, with the note's filename above it.
   Markdown headings, `#tags`, `[[wikilinks]]`, links, task markers, inline
   code and emphasis are colour-highlighted through a custom `TextAreaTheme`;
   the theme also colours the cursor, current line, selection and brackets.
-  Every edit is recorded through the `recho-cli` engine as an event with its
-  position and timing, stored beside the note as `<slug>.story`. Replay shows
-  the note being written again — the pauses included.
-- **Context** — created/modified dates and word count, notes referenced by
-  `[[wikilinks]]` or local `.md` links (marked missing if unresolved), and a
-  Markdown heading outline. Hidden below 110 columns.
+  `Ctrl+T` switches to a rendered Markdown preview and back (the footer hint
+  becomes `Edit`). Every edit is recorded through the `recho-cli` engine as
+  an event with its position and timing, stored beside the note as
+  `<slug>.story`. Replay shows the note being written again — the pauses
+  included.
+- **Context** — `Word Count: N words`, created/modified dates, a small
+  node-link glyph graph of notes referenced by `[[wikilinks]]` or local
+  `.md` links (resolved nodes are solid, missing ones hollow), and a Markdown
+  heading outline. Hidden below 110 columns.
 
-The top bar shows the notes directory and whether the current note is saved
-or edited. Colours come from Rich text and Textual CSS: badge-style status
-pills, per-tag colours in the sidebar and tag panel, level-coloured outline
-entries, and coloured key hints in the footer. Switching notes or quitting
-saves unsaved changes. If a note was edited outside Ink and no longer matches
-its recording, the next session starts a fresh recording from the current
-text rather than replaying something that never happened.
+The top bar shows the pencil mark, version, notes directory and whether the
+current note is saved or edited; the footer lists shortcuts in quiet, plain
+text rather than bright badges. Switching notes or quitting saves unsaved
+changes. If a note was edited outside Ink and no longer matches its
+recording, the next session starts a fresh recording from the current text
+rather than replaying something that never happened.
 
 | Key | Action |
 | --- | --- |
@@ -95,6 +100,7 @@ text rather than replaying something that never happened.
 | `Ctrl+F` | Focus the note search; `Esc` clears, then returns to the editor |
 | `Ctrl+S` | Save the note and its `.story` sidecar |
 | `Ctrl+R` | Replay how the current note was written |
+| `Ctrl+T` | Toggle the rendered Markdown preview |
 | `Ctrl+P` | Command palette |
 | `Ctrl+B` | Toggle the sidebar |
 | `Ctrl+Q` | Quit (saving unsaved changes) |

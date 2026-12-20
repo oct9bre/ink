@@ -1,29 +1,32 @@
 Screen {
-    background: #1a1b26;
-    color: #c0caf5;
+    background: #0e1117;
+    color: #c6cedd;
 }
 
 #topbar {
     height: 1;
-    padding: 0 1;
-    background: #24283b;
-    color: #c0caf5;
+    padding: 0 2;
+    background: #0e1117;
+    color: #c6cedd;
 }
 #bottombar {
     height: 1;
-    padding: 0 1;
-    background: #24283b;
-    color: #7a88a8;
+    padding: 0 2;
+    background: #0e1117;
+    color: #7c879c;
 }
 
-Horizontal {
+#main-panes {
     height: 1fr;
 }
 
+/* --- sidebar card ---------------------------------------------------- */
 #sidebar {
-    width: 32;
-    border-right: solid #7aa2f7;
-    background: #1f2335;
+    width: 34;
+    margin: 1 0 1 1;
+    padding: 0;
+    background: #151a24;
+    border: round #252c3b;
 }
 #sidebar.-hidden {
     display: none;
@@ -31,61 +34,78 @@ Horizontal {
 .panel-title {
     height: 1;
     padding: 0 1;
-    color: #7aa2f7;
+    background: #151a24;
+    color: #7c879c;
     text-style: bold;
 }
 
 #note-search {
-    height: 1;
-    border: none;
+    height: 3;
+    margin: 0 1;
     padding: 0 1;
-    background: #16161e;
-    color: #c0caf5;
+    border: round #252c3b;
+    background: #10141d;
+    color: #c6cedd;
 }
 #note-search:focus {
-    background: #2e3c64;
-    color: #7dcfff;
+    border: round #465775;
+    background: #111725;
+    color: #e7edf9;
 }
 
 #note-list {
     height: 1fr;
-    background: #1f2335;
+    padding: 0;
+    background: #151a24;
 }
 #note-list > ListItem {
     height: 2;
     padding: 0 1;
-    background: #1f2335;
+    background: #151a24;
 }
 #note-list > ListItem.-highlight {
-    background: #3d59a1;
-    color: #ffffff;
+    background: #1c2537;
+    color: #e7edf9;
 }
 .note-body {
     width: 1fr;
 }
+.note-row {
+    width: 1fr;
+    height: 1;
+}
+.note-icon {
+    width: 2;
+    height: 1;
+    color: #4e586d;
+}
 .note-name {
     width: 1fr;
-    color: #c0caf5;
+    height: 1;
+    color: #c6cedd;
     text-style: bold;
     text-overflow: ellipsis;
 }
 #note-list > ListItem.-highlight .note-name {
-    color: #ffffff;
+    color: #e7edf9;
+}
+#note-list > ListItem.-highlight .note-icon {
+    color: #8ab4f8;
 }
 .note-meta {
     width: 1fr;
     height: 1;
-    color: #7a88a8;
+    color: #7c879c;
     text-overflow: ellipsis;
 }
 
 #tag-panel {
     height: auto;
     max-height: 8;
-    margin-top: 1;
+    margin: 0 1 1 1;
     padding: 0 1;
-    border-top: solid #bb9af7;
-    background: #1f2335;
+    border: round #252c3b;
+    background: #10141d;
 }
 
 SidebarHandle.-hidden {
@@ -93,87 +113,135 @@ SidebarHandle.-hidden {
 }
 SidebarHandle {
     width: 1;
-    background: #3d59a1;
-    color: #7dcfff;
+    height: 1fr;
+    margin: 1 0;
+    background: #151a24;
+    color: #323b4f;
 }
 SidebarHandle:hover {
-    background: #7aa2f7;
-    color: #1a1b26;
+    background: #1c2537;
+    color: #8ab4f8;
 }
 
+/* --- editor card ----------------------------------------------------- */
 #work_area {
     width: 1fr;
-    background: #1a1b26;
+    margin: 1 0;
+    background: #11151f;
+    border: round #252c3b;
 }
 #note-title {
     height: 1;
     padding: 0 2;
-    background: #24283b;
-    color: #c0caf5;
+    background: #11151f;
+    color: #c6cedd;
 }
 #editor {
     height: 1fr;
-    background: #1a1b26;
-    color: #c0caf5;
+    background: #11151f;
+    color: #c6cedd;
     border: none;
 }
+#preview {
+    display: none;
+    height: 1fr;
+    padding: 1 2;
+    background: #11151f;
+    color: #c6cedd;
+    overflow-y: auto;
+    scrollbar-size-vertical: 1;
+}
+#preview MarkdownH1 {
+    color: #8ab4f8;
+}
+#preview MarkdownH2 {
+    color: #7dcfff;
+}
+#preview MarkdownH3 {
+    color: #bb9af7;
+}
+#preview MarkdownBlockQuote {
+    color: #7c879c;
+}
 
+/* --- context card ---------------------------------------------------- */
 #right-panel {
     width: 36;
-    padding: 0 1;
-    border-left: solid #bb9af7;
-    background: #1f2335;
+    margin: 1 1 1 0;
+    padding: 0;
+    background: #151a24;
+    border: round #252c3b;
 }
 #right-content {
     height: 1fr;
-    background: #1f2335;
+    padding: 0 1;
+    background: #151a24;
 }
 
+/* --- modals ---------------------------------------------------------- */
 CommandPalette {
     align: center middle;
+    background: #0e1117 70%;
 }
 #palette-container {
     width: 50%;
     height: auto;
     max-height: 70%;
-    background: #1f2335;
-    border: solid #bb9af7;
-    padding: 1;
+    background: #151a24;
+    border: round #323b4f;
+    padding: 1 2;
 }
 #palette-list {
     height: auto;
-    background: #1f2335;
+    background: #151a24;
+}
+#palette-list > ListItem {
+    background: #151a24;
+    padding: 0 1;
 }
 #palette-list > ListItem.-highlight {
-    background: #3d59a1;
-    color: #ffffff;
+    background: #1c2537;
+    color: #e7edf9;
 }
 
 NewNoteScreen {
     align: center middle;
+    background: #0e1117 70%;
 }
 #new-note-container {
     width: 50%;
     height: auto;
-    background: #1f2335;
-    border: solid #9ece6a;
+    background: #151a24;
+    border: round #323b4f;
     padding: 1 2;
 }
 #new-note-title {
+    height: 3;
     margin-top: 1;
+    padding: 0 1;
+    background: #10141d;
+    color: #c6cedd;
+    border: round #252c3b;
+}
+#new-note-title:focus {
+    border: round #9ece6a;
 }
 
+/* --- replay ---------------------------------------------------------- */
 #replay-body {
     height: 1fr;
+    padding: 1 2;
 }
 #replay-meta {
     height: 1;
     padding: 0 1;
-    background: #24283b;
+    background: #151a24;
     color: #7dcfff;
 }
 #replay-text {
     height: 1fr;
     padding: 1 2;
-    background: #16161e;
+    background: #10141d;
+    color: #c6cedd;
+    border: round #252c3b;
 }
