@@ -22,17 +22,35 @@ $ ink log today
 
 ## Install
 
-Requires Python 3.10+ and `git` (the Recho engine is installed from GitHub
+Requires Python 3.10+ and `git` (Ink installs the Recho engine from GitHub
 automatically).
 
+With [pipx](https://pipx.pypa.io/) (recommended for a CLI):
+
 ```bash
-pipx install .
+pipx install "ink-cli @ git+https://github.com/oct9bre/ink.git"
 ```
 
-Or, from a checkout with a virtual environment:
+Or with pip:
 
 ```bash
-pip install -e .
+pip install "ink-cli @ git+https://github.com/oct9bre/ink.git"
+```
+
+From a checkout for development:
+
+```bash
+git clone https://github.com/oct9bre/ink.git
+cd ink
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+Verify:
+
+```bash
+ink --version
 ```
 
 ## Notes
