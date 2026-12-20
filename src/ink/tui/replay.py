@@ -3,6 +3,10 @@
 ``Replayer.step()`` applies one event at a time and ``delay_for()`` says how
 long to wait before the next; Textual's timers own the waiting so the screen
 stays responsive and keypresses can pause or seek mid-pause.
+
+The replay screen wears the same quiet card chrome as the main TUI. It can
+show the recorded Markdown as coloured source or as a rendered preview, so the
+writer's syntax and the final document are both available by choice.
 """
 
 from __future__ import annotations
@@ -14,9 +18,34 @@ from typing import ClassVar
 from recho import Replayer, Story
 from rich.text import Text
 from textual.app import App, ComposeResult
-from textual.containers import Vertical
+from textual.containers import Vertical, VerticalScroll
 from textual.screen import Screen
-from textual.widgets import Footer, Header, Static
+from textual.widgets import Markdown, Static
+
+from .chrome import display_path, hint_bar, ink_version
+from .highlight import markdown_text
+from .theme import (
+    BLUE,
+    CYAN,
+    DIM,
+    FAINT,
+    GREEN,
+    TEXT,
+    TEXT_BRIGHT,
+    YELLOW,
+)
+
+PROGRESS_WIDTH = 28
+
+
+def format_time(seconds: float) -> str:
+    """Format a recording duration as ``mm:ss`` (or ``h:mm:ss``)."""
+    total = max(0, int(seconds))
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
 
 
 class ReplayScreen(Screen[None]):
@@ -29,6 +58,7 @@ class ReplayScreen(Screen[None]):
         ("left", "seek_back", "−10"),
         ("right", "seek_forward", "+10"),
         ("r", "restart", "Restart"),
+        ("ctrl+t", "toggle_preview", "Preview"),
         ("q", "close", "Close"),
         ("escape", "close", "Close"),
     ]
@@ -40,6 +70,7 @@ class ReplayScreen(Screen[None]):
         self.standalone = standalone
         self.replayer = Replayer(story)
         self.paused = False
+        self._previewing = False
         self._timer = None
         self._deadline: float | None = None
         self._remaining: float | None = None
@@ -47,37 +78,124 @@ class ReplayScreen(Screen[None]):
     # --- layout ---------------------------------------------------------
 
     def compose(self) -> ComposeResult:
-        yield Header()
-        with Vertical(id="replay-body"):
-            yield Static("", id="replay-meta")
-            yield Static(Text(""), id="replay-text")
-        yield Footer()
+        yield Static(Text(""), id="replay-topbar")
+        with Vertical(id="replay-card"):
+            yield Static(Text(""), id="replay-title")
+            yield Static(Text(""), id="replay-meta")
+            yield Static(Text(""), id="replay-progress")
+            with VerticalScroll(id="replay-scroll"):
+                yield Static(Text(""), id="replay-text")
+                yield Markdown("", id="replay-preview")
+        yield Static(Text(""), id="replay-bottombar")
 
     def on_mount(self) -> None:
+        self.query_one("#replay-preview", Markdown).display = False
         self._refresh_view()
         self._schedule_next()
 
     # --- rendering ------------------------------------------------------
 
+    def _title(self) -> str:
+        return self.story.header.title or self.note_path.stem
+
     def _status(self) -> str:
-        if self.replayer.current_index >= len(self.story.events):
+        if self._finished():
             return "Finished"
         return "Paused" if self.paused else "Playing"
 
-    def _refresh_view(self) -> None:
-        meta = self.query_one("#replay-meta", Static)
-        body = self.query_one("#replay-text", Static)
-        total = len(self.story.events)
+    def _status_style(self) -> str:
+        return {"Playing": CYAN, "Paused": YELLOW, "Finished": GREEN}[
+            self._status()
+        ]
 
-        if self.story.header.title:
-            title = self.story.header.title
-        else:
-            title = self.note_path.stem
-        meta.update(
-            f"{title}  ·  event {self.replayer.current_index}/{total}"
-            f"  ·  {self._status()}"
+    def _elapsed(self) -> float:
+        return sum(
+            max(0.0, event.delta)
+            for event in self.story.events[: self.replayer.current_index]
         )
-        body.update(Text(self.replayer.buffer))
+
+    def _duration(self) -> float:
+        return sum(max(0.0, event.delta) for event in self.story.events)
+
+    def _topbar_text(self) -> Text:
+        bar = Text()
+        bar.append("✎ ", style=f"bold {BLUE}")
+        bar.append("ink", style=f"bold {BLUE}")
+        bar.append(f" v{ink_version()}", style=DIM)
+        bar.append("   ")
+        bar.append("replay", style=DIM)
+        bar.append("   ")
+        bar.append(display_path(self.note_path), style=TEXT)
+        return bar
+
+    def _title_text(self) -> Text:
+        title = Text()
+        title.append("▸ ", style=FAINT)
+        title.append(self._title(), style=f"bold {TEXT_BRIGHT}")
+        return title
+
+    def _meta_text(self) -> Text:
+        total = len(self.story.events)
+        meta = Text()
+        meta.append("event ", style=DIM)
+        meta.append(f"{self.replayer.current_index}/{total}", style=TEXT)
+        meta.append("   ·   ", style=DIM)
+        meta.append(format_time(self._elapsed()), style=TEXT)
+        meta.append(" / ", style=DIM)
+        meta.append(format_time(self._duration()), style=DIM)
+        meta.append("   ·   ", style=DIM)
+        status = self._status_style()
+        meta.append("● ", style=status)
+        meta.append(self._status().lower(), style=status)
+        return meta
+
+    def _progress_text(self) -> Text:
+        total = len(self.story.events)
+        fraction = 1.0 if total == 0 else self.replayer.current_index / total
+        filled = round(fraction * PROGRESS_WIDTH)
+        bar = Text()
+        bar.append("━" * filled, style=self._status_style())
+        bar.append("─" * (PROGRESS_WIDTH - filled), style=FAINT)
+        bar.append(f"  {fraction * 100:3.0f}%", style=DIM)
+        return bar
+
+    def _bottombar_text(self) -> Text:
+        if self._finished():
+            space = "Replay"
+        else:
+            space = "Resume" if self.paused else "Pause"
+        return hint_bar(
+            (
+                ("[space]", space),
+                ("[←]", "−10"),
+                ("[→]", "+10"),
+                ("[R]", "Restart"),
+                ("[^T]", "Source" if self._previewing else "Preview"),
+                ("[Q]", "Close"),
+            )
+        )
+
+    def _refresh_view(self) -> None:
+        self.query_one("#replay-topbar", Static).update(self._topbar_text())
+        self.query_one("#replay-title", Static).update(self._title_text())
+        self.query_one("#replay-meta", Static).update(self._meta_text())
+        self.query_one("#replay-progress", Static).update(self._progress_text())
+        self.query_one("#replay-text", Static).update(
+            markdown_text(self.replayer.buffer)
+        )
+        if self._previewing:
+            self.query_one("#replay-preview", Markdown).update(self.replayer.buffer)
+        self.query_one("#replay-bottombar", Static).update(self._bottombar_text())
+        self._follow_tail()
+
+    def _follow_tail(self) -> None:
+        scroll = self.query_one("#replay-scroll", VerticalScroll)
+        if scroll.is_vertical_scroll_end:
+            self.call_after_refresh(lambda: scroll.scroll_end(animate=False))
+
+    def _apply_mode(self) -> None:
+        self.query_one("#replay-text", Static).display = not self._previewing
+        self.query_one("#replay-preview", Markdown).display = self._previewing
 
     # --- playback -------------------------------------------------------
 
@@ -127,6 +245,7 @@ class ReplayScreen(Screen[None]):
 
     def action_toggle_pause(self) -> None:
         if self._finished():
+            self.action_restart()
             return
 
         self.paused = not self.paused
@@ -146,12 +265,16 @@ class ReplayScreen(Screen[None]):
         self._refresh_view()
 
     def action_restart(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
         self._timer = None
         self._deadline = None
         self._remaining = None
         self.paused = False
         self.replayer.jump_to(0)
         self._refresh_view()
+        scroll = self.query_one("#replay-scroll", VerticalScroll)
+        self.call_after_refresh(lambda: scroll.scroll_home(animate=False))
         self._schedule_next()
 
     def _seek(self, offset: int) -> None:
@@ -172,6 +295,11 @@ class ReplayScreen(Screen[None]):
 
     def action_seek_forward(self) -> None:
         self._seek(10)
+
+    def action_toggle_preview(self) -> None:
+        self._previewing = not self._previewing
+        self._apply_mode()
+        self._refresh_view()
 
     def action_close(self) -> None:
         if self._timer is not None:

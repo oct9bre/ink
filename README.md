@@ -105,9 +105,14 @@ rather than replaying something that never happened.
 | `Ctrl+B` | Toggle the sidebar |
 | `Ctrl+Q` | Quit (saving unsaved changes) |
 
-Replay keys: `Space` pause/resume, `←`/`→` seek ten events, `r` restart,
-`q`/`Esc` close. It needs an interactive terminal and refuses to start when
-piped.
+Replay opens in the same quiet chrome: a card with the note title, event
+counter, elapsed/total time, status and a slim progress bar. It shows the
+recorded Markdown as coloured source by default; `Ctrl+T` toggles a rendered
+Markdown preview and back (the footer hint changes to `Source`), so you can
+watch either the syntax or the finished page, and switch mid-replay. Replay
+keys: `Space` pause/resume (restarts when finished), `←`/`→` seek ten events,
+`r` restart, `Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an
+interactive terminal and refuses to start when piped.
 
 ## Storage
 

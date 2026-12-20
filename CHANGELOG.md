@@ -34,6 +34,13 @@
 
 ### Added
 
+- Replay redesign: the replay screen now uses the same quiet card chrome and
+  plain footer hints instead of the default header/footer and unrelated main
+  shortcuts. A header card shows the title, event counter, elapsed/total
+  time, status and a slim progress bar. The note text is colour-highlighted
+  as Markdown source by default, and `Ctrl+T` toggles between coloured
+  source and a rendered Markdown preview during replay; `Space` also restarts
+  a finished replay.
 - Muted, card-styled TUI: the three panes are inset rounded cards on a deep
   navy background with thin low-contrast borders. The top bar is a calm
   pencil/version/path/status line and the footer is plain muted key hints
@@ -67,7 +74,7 @@
 - `ink note replay TITLE`.
 - `python -m ink` entry point.
 - Real tests for config, storage, models, utils, rendering, editor, the
-  recording bridge, the TUI, the link graph and the palette (79 tests).
+  recording bridge, replay, the TUI, the link graph and the palette (82 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

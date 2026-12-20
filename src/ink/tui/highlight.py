@@ -11,9 +11,23 @@ from __future__ import annotations
 import re
 import zlib
 
+from rich.style import Style
+from rich.text import Text
 from textual.widgets import TextArea
 
-from .theme import TAG_PALETTE
+from .theme import (
+    BLUE,
+    CYAN,
+    DIM,
+    FAINT,
+    GREEN,
+    MAGENTA,
+    ORANGE,
+    TAG_PALETTE,
+    TEAL,
+    TEXT,
+    YELLOW,
+)
 
 _FENCE_RE = re.compile(r"^\s*(```|~~~)")
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})(?:\s|$)")
@@ -33,6 +47,31 @@ _TAG_RE = re.compile(r"(?<![\w#])#([A-Za-z][\w-]*[\w]|[A-Za-z])")
 _INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 
 TAG_STYLE_COUNT = len(TAG_PALETTE)
+
+#: The one definition of how Markdown looks, shared by the editor's
+#: ``TextAreaTheme`` and the replay view's Rich text.
+MARKDOWN_STYLES: dict[str, Style] = {
+    "md.h1": Style(bold=True, color=BLUE),
+    "md.h2": Style(bold=True, color=CYAN),
+    "md.h3": Style(bold=True, color=MAGENTA),
+    "md.h4": Style(bold=True, color=GREEN),
+    "md.h5": Style(bold=True, color=YELLOW),
+    "md.h6": Style(bold=True, color=ORANGE),
+    "md.bold": Style(bold=True, color="#e8b27a"),
+    "md.italic": Style(italic=True, color=MAGENTA),
+    "md.code": Style(color=GREEN, bgcolor="#18202e"),
+    "md.codeblock": Style(color=TEAL),
+    "md.fence": Style(color=FAINT),
+    "md.link": Style(color=CYAN, underline=True),
+    "md.quote": Style(italic=True, color=DIM),
+    "md.bullet": Style(bold=True, color=BLUE),
+    "md.task_done": Style(bold=True, color=GREEN),
+    "md.task_todo": Style(bold=True, color=YELLOW),
+    **{
+        f"md.tag_{index}": Style(color=fg)
+        for index, (fg, _bg) in enumerate(TAG_PALETTE)
+    },
+}
 
 
 def _tag_style(tag: str) -> str:
@@ -88,6 +127,25 @@ def markdown_spans(text: str) -> list[list[tuple[int, int, str]]]:
 
         rows.append(spans)
     return rows
+
+
+def markdown_text(text: str) -> Text:
+    """Render Markdown as Rich text with the editor's own syntax colours.
+
+    Replay shows the note source as it changes; using ``MARKDOWN_STYLES``
+    keeps those colours identical to the editor's highlighted source view.
+    """
+    styled = Text(style=TEXT)
+    lines = text.split("\n")
+    for index, (line, spans) in enumerate(zip(lines, markdown_spans(text))):
+        if index:
+            styled.append("\n")
+        offset = len(styled)
+        styled.append(line)
+        for start, end, name in spans:
+            if end > start:
+                styled.stylize(MARKDOWN_STYLES[name], offset + start, offset + end)
+    return styled
 
 
 def _byte_offset(line: str, column: int) -> int:

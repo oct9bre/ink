@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ink.tui.app import INK_TEXTAREA_THEME
-from ink.tui.highlight import markdown_spans
+from ink.tui.highlight import MARKDOWN_STYLES, markdown_spans, markdown_text
 
 
 def test_markdown_spans_colour_headings_and_inline() -> None:
@@ -37,3 +37,21 @@ def test_markdown_spans_ignore_syntax_inside_fenced_code() -> None:
     assert names[2] == ["md.codeblock"]
     assert names[3] == ["md.fence"]
     assert names[4] == ["md.h1"]
+
+
+def test_markdown_text_applies_the_editor_styles_to_plain_source() -> None:
+    text = "# Title #tag\n- [x] done [[link]]\n"
+    styled = markdown_text(text)
+
+    assert styled.plain == text
+    assert INK_TEXTAREA_THEME.syntax_styles == MARKDOWN_STYLES
+    first_line_end = text.index("\n")
+    spans = {(span.start, span.end): span.style for span in styled.spans}
+    assert spans[(0, first_line_end)] == MARKDOWN_STYLES["md.h1"]
+    tag_start = text.index("#tag")
+    assert spans[(tag_start, tag_start + len("#tag"))] in MARKDOWN_STYLES.values()
+    assert any(
+        span.style == MARKDOWN_STYLES["md.task_done"] for span in styled.spans
+    )
+    link_start = text.index("[[link]]")
+    assert spans[(link_start, link_start + len("[[link]]"))] == MARKDOWN_STYLES["md.link"]

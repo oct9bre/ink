@@ -22,6 +22,7 @@ SELECTED = "#1c2537"
 SELECTION_BG = "#26385a"
 
 # Text
+KEY = "#929eb5"
 TEXT = "#c6cedd"
 TEXT_BRIGHT = "#e7edf9"
 DIM = "#7c879c"

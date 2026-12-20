@@ -5,11 +5,12 @@ import os
 from pathlib import Path
 
 from recho import ActionType, EchoEvent, Story, StoryHeader, StoryStorage
+from rich.text import Text
 from textual.events import MouseMove
 from textual.widgets import Input, Label, ListView, Markdown, Static, TextArea
 
 from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen, SidebarHandle
-from ink.tui.replay import ReplayScreen
+from ink.tui.replay import ReplayScreen, format_time
 from ink.tui.theme import GREEN
 
 
@@ -233,6 +234,68 @@ def test_replay_pauses_resumes_seeks_and_finishes(ink_home: Path) -> None:
             assert screen.replayer.current_index == 2
             assert screen.replayer.buffer == "ab"
             assert screen._status() == "Finished"
+
+            await pilot.press("q")
+            await pilot.pause(0.1)
+            assert not isinstance(app.screen, ReplayScreen)
+
+    asyncio.run(scenario())
+
+
+def test_format_time_handles_minutes_and_hours() -> None:
+    assert format_time(0) == "00:00"
+    assert format_time(65.9) == "01:05"
+    assert format_time(3661) == "1:01:01"
+
+
+def test_replay_uses_quiet_chrome_and_toggles_rendered_preview(ink_home: Path) -> None:
+    text = "# Heading #tag\n\n- [x] done\n"
+    note = write_note(ink_home, "replay.md", text)
+    story = Story(
+        header=StoryHeader(title="replay", initial_text=text),
+        events=[],
+    )
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(ReplayScreen(note, story))
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, ReplayScreen)
+
+            raw = screen.query_one("#replay-text", Static)
+            preview = screen.query_one("#replay-preview", Markdown)
+            footer = screen.query_one("#replay-bottombar", Static)
+            meta = screen.query_one("#replay-meta", Static)
+            progress = screen.query_one("#replay-progress", Static)
+
+            assert isinstance(raw.content, Text)
+            assert raw.content.plain == text
+            assert raw.content.spans
+            assert all(span.style.color for span in raw.content.spans)
+            assert raw.display and not preview.display
+            assert "[^T] Preview" in widget_text(footer)
+            assert "event 0/0" in widget_text(meta)
+            assert "finished" in widget_text(meta)
+            assert "━" in widget_text(progress)
+            assert "100%" in widget_text(progress)
+            assert "ink v" in widget_text(screen.query_one("#replay-topbar", Static))
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.25)
+            assert screen._previewing
+            assert not app._previewing
+            assert not raw.display and preview.display
+            assert preview._markdown == text
+            assert "[^T] Source" in widget_text(footer)
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.25)
+            assert not screen._previewing
+            assert raw.display and not preview.display
+            assert "[^T] Preview" in widget_text(footer)
 
             await pilot.press("q")
             await pilot.pause(0.1)

@@ -9,7 +9,6 @@ its ``.story`` sidecar beside it. Replay opens ``ReplayScreen``.
 from __future__ import annotations
 
 from datetime import datetime
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import ClassVar
 
@@ -26,6 +25,7 @@ from textual.widgets.text_area import TextAreaTheme
 from ..core.config import Config
 from ..core.models import Note
 from ..core.storage import Storage
+from .chrome import display_path, hint_bar, ink_version
 from .context import (
     extract_headings,
     extract_links,
@@ -36,7 +36,7 @@ from .context import (
 )
 from .echo import Session, open_session, record_change, save_session
 from .graph import link_graph
-from .highlight import MarkdownTextArea
+from .highlight import MARKDOWN_STYLES, MarkdownTextArea
 from .theme import (
     BLUE,
     CURSOR_LINE,
@@ -48,8 +48,6 @@ from .theme import (
     MAGENTA,
     ORANGE,
     SELECTION_BG,
-    TAG_PALETTE,
-    TEAL,
     TEXT,
     TEXT_BRIGHT,
     YELLOW,
@@ -65,46 +63,8 @@ INK_TEXTAREA_THEME = TextAreaTheme(
     cursor_line_gutter_style=Style(color=DIM, bgcolor=CURSOR_LINE),
     bracket_matching_style=Style(bold=True, color=YELLOW),
     selection_style=Style(color=TEXT_BRIGHT, bgcolor=SELECTION_BG),
-    syntax_styles={
-        "md.h1": Style(bold=True, color=BLUE),
-        "md.h2": Style(bold=True, color=CYAN),
-        "md.h3": Style(bold=True, color=MAGENTA),
-        "md.h4": Style(bold=True, color=GREEN),
-        "md.h5": Style(bold=True, color=YELLOW),
-        "md.h6": Style(bold=True, color=ORANGE),
-        "md.bold": Style(bold=True, color="#e8b27a"),
-        "md.italic": Style(italic=True, color=MAGENTA),
-        "md.code": Style(color=GREEN, bgcolor="#18202e"),
-        "md.codeblock": Style(color=TEAL),
-        "md.fence": Style(color=FAINT),
-        "md.link": Style(color=CYAN, underline=True),
-        "md.quote": Style(italic=True, color=DIM),
-        "md.bullet": Style(bold=True, color=BLUE),
-        "md.task_done": Style(bold=True, color=GREEN),
-        "md.task_todo": Style(bold=True, color=YELLOW),
-        **{
-            f"md.tag_{index}": Style(color=fg)
-            for index, (fg, _bg) in enumerate(TAG_PALETTE)
-        },
-    },
+    syntax_styles=dict(MARKDOWN_STYLES),
 )
-
-
-def _ink_version() -> str:
-    try:
-        return version("ink-cli")
-    except PackageNotFoundError:
-        return "dev"
-
-
-def _display_path(path: Path) -> str:
-    home = str(Path.home())
-    text = str(path)
-    if text == home:
-        return "~"
-    if text.startswith(home + "/"):
-        return "~" + text[len(home) :]
-    return text
 
 
 class CommandPalette(ModalScreen[str | None]):
@@ -392,9 +352,9 @@ class InkTUI(App):
         bar = Text()
         bar.append("✎ ", style=f"bold {BLUE}")
         bar.append("ink", style=f"bold {BLUE}")
-        bar.append(f" v{_ink_version()}", style=DIM)
+        bar.append(f" v{ink_version()}", style=DIM)
         bar.append("   ")
-        bar.append(_display_path(Config("notes").path), style=TEXT)
+        bar.append(display_path(Config("notes").path), style=TEXT)
         bar.append("   ")
         if self.session is None or self.current_path is None:
             bar.append("● no note", style=DIM)
@@ -405,23 +365,18 @@ class InkTUI(App):
         return bar
 
     def _bottombar_text(self) -> Text:
-        bar = Text()
-        hints = (
-            ("[^N]", "New"),
-            ("[^F]", "Search"),
-            ("[^S]", "Save"),
-            ("[^R]", "Replay"),
-            ("[^T]", "Edit" if self._previewing else "Preview"),
-            ("[^P]", "Commands"),
-            ("[^B]", "Sidebar"),
-            ("[^Q]", "Quit"),
+        return hint_bar(
+            (
+                ("[^N]", "New"),
+                ("[^F]", "Search"),
+                ("[^S]", "Save"),
+                ("[^R]", "Replay"),
+                ("[^T]", "Edit" if self._previewing else "Preview"),
+                ("[^P]", "Commands"),
+                ("[^B]", "Sidebar"),
+                ("[^Q]", "Quit"),
+            )
         )
-        for index, (key, label) in enumerate(hints):
-            if index:
-                bar.append(" ")
-            bar.append(key, style="#929eb5")
-            bar.append(f" {label}", style=DIM)
-        return bar
 
     def _right_panel_text(self) -> Text:
         content = Text()
