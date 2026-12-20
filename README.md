@@ -26,6 +26,10 @@ $ ink log today
 
 ![Ink TUI](docs/screenshots/tui.png)
 
+![Ink Explore](docs/screenshots/explore.png)
+
+![Ink Explore map](docs/screenshots/explore-map.png)
+
 The CLI shares the TUI's palette and cards: `note list` and `note read` are
 quiet rounded cards, Markdown keeps the editor's heading, emphasis and code
 colours, log timestamps are muted metadata, errors and confirmations use
@@ -33,7 +37,7 @@ colours, log timestamps are muted metadata, errors and confirmations use
 
 ## Install
 
-Requires Python 3.10+ and `git` (Ink installs the Recho engine from GitHub
+Requires Python 3.10+ and `git` (Ink installs Recho and Shard from GitHub
 automatically).
 
 With [pipx](https://pipx.pypa.io/) (recommended for a CLI):
@@ -46,6 +50,13 @@ Or with pip:
 
 ```bash
 pip install git+https://github.com/oct9bre/ink.git
+```
+
+Explore can also replay a note's Soul effects on demand when `soul-cli` is
+installed:
+
+```bash
+pipx install "ink[soul] @ git+https://github.com/oct9bre/ink.git"
 ```
 
 Try it without installing, using [uv](https://docs.astral.sh/uv/):
@@ -90,6 +101,7 @@ ink note delete "Meeting Notes"  # asks first; --yes/--no prompt bypass
 ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed
 ink note replay "Meeting Notes"  # watch how the note was written
+ink explore "Meeting Notes"      # walk notes linked by [[wikilinks]]
 ```
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
@@ -161,6 +173,7 @@ rather than replaying something that never happened.
 | `Ctrl+S` | Save the note and its `.story` sidecar |
 | `Ctrl+R` | Replay how the current note was written |
 | `Ctrl+T` | Toggle the rendered Markdown preview |
+| `Ctrl+G` | Save and explore the current note's links |
 | `Ctrl+P` | Command palette |
 | `Ctrl+B` | Toggle the sidebar |
 | `Ctrl+Q` | Quit (saving unsaved changes) |
@@ -173,6 +186,50 @@ watch either the syntax or the finished page, and switch mid-replay. Replay
 keys: `Space` pause/resume (restarts when finished), `←`/`→` seek ten events,
 `r` restart, `Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an
 interactive terminal and refuses to start when piped.
+
+## Explore
+
+```bash
+ink explore "Meeting Notes"     # start from one note
+ink explore                     # start from the newest note
+```
+
+Explore is Shard's room-by-room reader opened over your existing Ink notes.
+Nothing is converted and no frontmatter is added: Ink reads `[[wikilinks]]` at
+runtime, treats each link as a two-way corridor, and walks only the connected
+group around the note you started from. Notes that do not exist are not rooms;
+they are listed quietly as `not yet written`.
+
+The component is laid onto a small grid around the starting note. Notes that
+sit beside each other become directional exits — `up`, `down`, `left`,
+`right` — so Shard's movement history, compass, visited marks and `Tab` map
+work unchanged. A hub with more links than four sides, or a dense cluster that
+cannot all be adjacent on a grid, keeps its extra links under the note as
+`also linked: [1] name`; press `1`–`9` to jump to one directly. Every linked
+note stays reachable, and the map only draws lines between rooms that are
+genuinely beside each other.
+
+From the editor, `Ctrl+G` or the command palette's **Explore links** saves the
+current note first and opens the same reader; `q` or `Esc` returns to writing.
+Explore is read-only and never rewrites notes. When `soul-cli` is installed,
+`s` replays the current note with Soul's effects and `Space` skips playback;
+otherwise the note stays settled Markdown. A long note scrolls with
+`PageUp`/`PageDown` or the mouse wheel.
+
+| Key | Action |
+| --- | --- |
+| `↑ ↓ ← →` / `h j k l` | Move to a linked note beside this one |
+| `1`–`9` | Jump to an extra link listed under the note |
+| `b` / `Backspace` | Go back the way you came |
+| `r` | Restart at the starting note |
+| `Tab` | Toggle the map of discovered notes |
+| `PageUp` / `PageDown` | Scroll a long note |
+| `?` | Help |
+| `s` / `Space` | Replay with Soul / skip playback (when installed) |
+| `q` / `Esc` | Return to Ink (or quit standalone Explore) |
+
+`ink explore` needs an interactive terminal. It exits 1 when the named note or
+the notes directory is missing.
 
 ## Storage
 
@@ -204,8 +261,8 @@ ruff check src tests
 - `0` — success
 - `1` — missing note or recording, a failed editor or optional tool,
   unreadable data, or a command that needs an interactive terminal
-  (`tui`, `note replay`, `note new`, `note edit`, `note select`, or `note
-  delete` without `--yes`)
+  (`tui`, `explore`, `note replay`, `note new`, `note edit`, `note select`,
+  or `note delete` without `--yes`)
 - `2` — malformed command line, or a log entry over 4096 characters
 
 ## License

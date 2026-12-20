@@ -295,3 +295,188 @@ NewNoteScreen {
 #replay-preview MarkdownBlockQuote {
     color: #7c879c;
 }
+
+/* --- explore (wikilink reading mode) -------------------------------- */
+ExploreScreen {
+    background: #0e1117;
+    color: #c6cedd;
+}
+#explore-topbar {
+    height: 1;
+    padding: 0 2;
+    background: #0e1117;
+}
+#explore-brand {
+    width: 1fr;
+}
+#explore-trail {
+    width: auto;
+    text-align: right;
+}
+#explore-rule-top {
+    height: 1;
+    margin: 0 2;
+    border-top: solid #252c3b;
+}
+#explore-scroll {
+    height: 1fr;
+    align-horizontal: center;
+    padding: 1 0 0 0;
+    scrollbar-size-vertical: 1;
+    scrollbar-visibility: hidden;
+}
+#explore-body {
+    width: 100%;
+    max-width: 80;
+    height: auto;
+    padding: 0 2 2 2;
+    background: #0e1117;
+    color: #c6cedd;
+}
+#explore-body.soul-stage {
+    text-wrap: nowrap;
+}
+#explore-body MarkdownH1 {
+    text-align: center;
+    color: #e7edf9;
+    text-style: bold;
+    margin: 0 0 2 0;
+    padding: 0;
+}
+#explore-body MarkdownH2 {
+    color: #bb9af7;
+    text-style: bold;
+    margin: 1 0 0 0;
+}
+#explore-body MarkdownH3 {
+    color: #7dcfff;
+    text-style: bold;
+}
+#explore-body MarkdownParagraph {
+    color: #c6cedd;
+    margin: 0 0 1 0;
+}
+#explore-body MarkdownBlock {
+    &:dark > .code_inline {
+        background: transparent;
+        color: #7dcfff;
+    }
+}
+#explore-body MarkdownBulletList,
+#explore-body MarkdownOrderedList {
+    margin: 0 0 1 0;
+}
+#explore-body MarkdownBulletList MarkdownParagraph,
+#explore-body MarkdownOrderedList MarkdownParagraph {
+    margin: 0;
+}
+#explore-body MarkdownHorizontalRule {
+    border-bottom: solid #252c3b;
+}
+#explore-body MarkdownBlockQuote {
+    background: transparent;
+    border-left: solid #4e586d;
+    padding: 0 0 0 2;
+}
+#explore-body MarkdownBlockQuote MarkdownParagraph {
+    color: #7c879c;
+}
+#explore-body MarkdownFence {
+    background: #151a24;
+    color: #c6cedd;
+    padding: 0 1;
+}
+#explore-rule-bottom {
+    height: 1;
+    margin: 0 2;
+    border-top: solid #252c3b;
+}
+#explore-links {
+    height: 1;
+    padding: 0 2;
+    color: #7c879c;
+    text-wrap: nowrap;
+    overflow: hidden;
+}
+#explore-compass {
+    height: 3;
+    width: 1fr;
+    content-align: center middle;
+    text-align: center;
+    margin: 1 0 0 0;
+}
+#explore-status {
+    height: 1;
+    margin: 1 2 0 2;
+}
+#explore-keys {
+    width: 1fr;
+}
+#explore-stats {
+    width: auto;
+    text-align: right;
+}
+
+ExploreMapScreen {
+    background: #0e1117;
+}
+#explore-map-topbar {
+    height: 1;
+    padding: 0 2;
+    background: #0e1117;
+}
+#explore-map-brand {
+    width: 1fr;
+}
+#explore-map-meta {
+    width: auto;
+    text-align: right;
+}
+#explore-map-rule-top,
+#explore-map-rule-bottom {
+    height: 1;
+    margin: 0 2;
+    border-top: solid #252c3b;
+}
+#explore-map-scroll {
+    height: 1fr;
+    align-horizontal: center;
+    align-vertical: middle;
+    padding: 1 0;
+    scrollbar-size-vertical: 1;
+    scrollbar-visibility: hidden;
+}
+#explore-map-canvas {
+    width: auto;
+    height: auto;
+}
+#explore-map-foot {
+    height: 1;
+    margin: 1 2 0 2;
+}
+#explore-map-legend {
+    width: 1fr;
+}
+#explore-map-keys {
+    width: auto;
+    text-align: right;
+}
+
+ExploreHelpScreen {
+    align: center middle;
+    background: #0e1117 70%;
+}
+#explore-help-box {
+    width: 62;
+    max-width: 90%;
+    height: auto;
+    max-height: 85%;
+    border: round #323b4f;
+    background: #151a24;
+    padding: 1 2;
+    scrollbar-size-vertical: 1;
+}
+#explore-help-text {
+    width: 100%;
+    height: auto;
+}

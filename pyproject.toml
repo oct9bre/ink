@@ -24,9 +24,13 @@ dependencies = [
     "pygments>=2.13.0",
     "textual>=0.40.0",
     "recho-cli @ git+https://github.com/oct9bre/recho-cli.git",
+    "shard @ git+https://github.com/oct9bre/shard-cli.git",
 ]
 
 [project.optional-dependencies]
+soul = [
+    "soul-cli @ git+https://github.com/oct9bre/soul-cli.git",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",

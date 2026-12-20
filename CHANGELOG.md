@@ -19,6 +19,8 @@
 - `recho-cli` is installed from `github.com/oct9bre/recho-cli` instead of
   waiting for a PyPI release, so a fresh Ink install resolves the replay engine
   automatically.
+- `shard` is installed from `github.com/oct9bre/shard-cli` for Explore mode,
+  with an optional `soul` extra for on-demand Soul playback.
 
 ### Fixed
 
@@ -65,6 +67,19 @@
 
 ### Added
 
+- Explore mode: `ink explore [TITLE]`, `Ctrl+G` in the editor, and an
+  **Explore links** command-palette entry build a transient Shard slide graph
+  from the connected component of notes joined by `[[wikilinks]]`. Links are
+  treated as two-way corridors, notes stay plain Markdown with no frontmatter
+  or conversion, and missing targets are listed rather than turned into rooms.
+  Connected notes are laid onto a compact grid; adjacent notes become compass
+  exits and map lines, while extra links become numbered overflow jumps (`1`–`9`)
+  so no linked note is lost. The reader keeps Shard's `hjkl`/arrow movement,
+  `b` history, `r` restart, visited markers, `Tab` map, help and optional Soul
+  replay (`s`/`Space`) in Ink's quiet palette; `q`/`Esc` returns to writing.
+  Opening Explore from the editor saves the current note first and remains
+  read-only. Screenshots live at `docs/screenshots/explore.png` and
+  `docs/screenshots/explore-map.png`.
 - Replay redesign: the replay screen now uses the same quiet card chrome and
   plain footer hints instead of the default header/footer and unrelated main
   shortcuts. A header card shows the title, event counter, elapsed/total

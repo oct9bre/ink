@@ -468,3 +468,97 @@ def test_note_select_without_fzf_exits_nonzero(
 
     assert result.exit_code == 1
     assert "not installed" in result.output
+
+
+def test_help_lists_explore(invoke: Callable[..., Result]) -> None:
+    result = invoke("--help")
+
+    assert result.exit_code == 0
+    assert "explore" in result.output
+
+
+def test_explore_missing_note_exits_nonzero(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+
+    result = invoke("explore", "Ghost")
+
+    assert result.exit_code == 1
+    assert "not found" in result.output
+
+
+def test_explore_without_notes_exits_nonzero(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+
+    result = invoke("explore")
+
+    assert result.exit_code == 1
+    assert "No notes found" in result.output
+
+
+def test_explore_refuses_a_non_interactive_terminal(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "welcome.md").write_text("Welcome\n", encoding="utf-8")
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: False)
+
+    result = invoke("explore", "Welcome")
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output
+
+
+def test_explore_launches_on_the_named_note(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "welcome.md").write_text("See [[journal]]\n", encoding="utf-8")
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    launched: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        "ink.tui.explore.run_explore",
+        lambda notes_dir, start_id: launched.append((notes_dir, start_id)),
+    )
+
+    result = invoke("explore", "Welcome")
+
+    assert result.exit_code == 0
+    assert launched == [(notes, "welcome")]
+
+
+def test_explore_without_a_title_picks_the_newest_note(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    older = notes / "older.md"
+    newer = notes / "newer.md"
+    older.write_text("old\n", encoding="utf-8")
+    newer.write_text("new\n", encoding="utf-8")
+    os.utime(older, (1_000, 1_000))
+    os.utime(newer, (2_000, 2_000))
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    launched: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        "ink.tui.explore.run_explore",
+        lambda notes_dir, start_id: launched.append((notes_dir, start_id)),
+    )
+
+    result = invoke("explore")
+
+    assert result.exit_code == 0
+    assert launched == [(notes, "newer")]

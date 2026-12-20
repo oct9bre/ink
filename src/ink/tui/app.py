@@ -75,6 +75,7 @@ class CommandPalette(ModalScreen[str | None]):
         ("save", "Save note"),
         ("replay", "Replay note"),
         ("preview", "Toggle preview"),
+        ("explore", "Explore links"),
         ("sidebar", "Toggle sidebar"),
         ("quit", "Quit"),
     ]
@@ -166,6 +167,7 @@ class InkTUI(App):
         ("ctrl+s", "save_note", "Save"),
         ("ctrl+r", "replay_note", "Replay"),
         ("ctrl+t", "toggle_preview", "Preview"),
+        ("ctrl+g", "explore_note", "Explore"),
         ("ctrl+p", "show_palette", "Commands"),
         ("ctrl+q", "quit", "Quit"),
     ]
@@ -385,6 +387,7 @@ class InkTUI(App):
                 ("[^S]", "Save"),
                 ("[^R]", "Replay"),
                 ("[^T]", "Edit" if self._previewing else "Preview"),
+                ("[^G]", "Explore"),
                 ("[^P]", "Commands"),
                 ("[^B]", "Sidebar"),
                 ("[^Q]", "Quit"),
@@ -689,6 +692,26 @@ class InkTUI(App):
 
         self.push_screen(ReplayScreen(self.current_path, story))
 
+    def action_explore_note(self) -> None:
+        if self.session is None or self.current_path is None:
+            self.notify("No note open.", severity="warning")
+            return
+
+        self._write_current()
+        self._update_chrome()
+
+        from .explore import ExploreScreen
+        from .explore_graph import load_explore_graph
+
+        try:
+            explore = load_explore_graph(
+                Config("notes").path, self.current_path.stem
+            )
+        except (KeyError, ValueError) as exc:
+            self.notify(f"Could not explore links: {exc}", severity="warning")
+            return
+        self.push_screen(ExploreScreen(explore, self.current_path.stem))
+
     def action_show_palette(self) -> None:
         self.push_screen(CommandPalette(), self._run_command)
 
@@ -704,6 +727,8 @@ class InkTUI(App):
             self.action_replay_note()
         elif command == "preview":
             self.action_toggle_preview()
+        elif command == "explore":
+            self.action_explore_note()
         elif command == "sidebar":
             self.action_toggle_sidebar()
         elif command == "quit":

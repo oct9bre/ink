@@ -135,6 +135,50 @@ def note_replay(title: str = typer.Argument(..., help="Title of the note to repl
     replay_note(title)
 
 
+# --- explore ---
+
+
+@app.command("explore")
+def explore(
+    title: Annotated[
+        str | None,
+        typer.Argument(help="Note to start from (newest note when omitted)."),
+    ] = None,
+):
+    """Explore notes connected by \\[\\[wikilinks]]."""
+    from .core.config import Config
+    from .core.models import Note
+    from .core.render import display_error
+
+    notes_dir = Config("notes").path
+    if title is not None:
+        start = notes_dir / Note(title).slug
+        if not start.is_file():
+            display_error(f"Note '{title}' not found.")
+            raise typer.Exit(code=1)
+    else:
+        candidates: list[Path] = []
+        if notes_dir.is_dir():
+            for path in notes_dir.glob("*.md"):
+                try:
+                    if path.is_file():
+                        candidates.append(path)
+                except OSError:
+                    continue
+        if not candidates:
+            display_error("No notes found to explore.")
+            raise typer.Exit(code=1)
+        start = max(candidates, key=lambda path: path.stat().st_mtime)
+
+    if not is_interactive():
+        display_error("`ink explore` needs an interactive terminal.")
+        raise typer.Exit(code=1)
+
+    from .tui.explore import run_explore
+
+    run_explore(notes_dir, start.stem)
+
+
 # --- log commands ---
 
 # One command rather than a group: `ink log "text"` has to accept arbitrary
