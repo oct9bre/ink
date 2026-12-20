@@ -24,7 +24,7 @@ def ink_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 def invoke() -> Callable[..., Result]:
     runner = CliRunner()
 
-    def _invoke(*args: str) -> Result:
-        return runner.invoke(app, list(args))
+    def _invoke(*args: str, input: str | None = None) -> Result:
+        return runner.invoke(app, list(args), input=input)
 
     return _invoke

@@ -219,11 +219,11 @@ def test_note_glow_without_glow_installed_exits_nonzero(
     assert "not installed" in result.output
 
 
-def test_log_writes_a_line_and_today_reads_it_back(
+def test_log_writes_a_line_and_bare_log_reads_it_back(
     invoke: Callable[..., Result], ink_home: Path
 ) -> None:
     write = invoke("log", "a quick line")
-    read = invoke("log", "today")
+    read = invoke("log")
 
     log_file = ink_home / ".ink" / "logs" / "logging.txt"
     assert write.exit_code == 0
@@ -232,36 +232,189 @@ def test_log_writes_a_line_and_today_reads_it_back(
     assert "a quick line" in read.output
 
 
-def test_log_today_is_friendly_when_nothing_was_written(
+def test_log_empty_read_is_quiet(
     invoke: Callable[..., Result],
 ) -> None:
-    result = invoke("log", "today")
-
-    assert result.exit_code == 0
-    assert "No logs yet" in result.output
-
-
-def test_log_list_and_search(invoke: Callable[..., Result]) -> None:
-    invoke("log", "bought milk")
-    invoke("log", "fixed the parser")
-
-    listed = invoke("log", "list")
-    found = invoke("log", "search", "parser")
-    missing = invoke("log", "search", "nothing-matches")
-
-    assert "bought milk" in listed.output
-    assert "fixed the parser" in listed.output
-    assert "parser" in found.output
-    assert "bought milk" not in found.output
-    assert "No log lines match" in missing.output
-
-
-def test_bare_log_shows_help(invoke: Callable[..., Result]) -> None:
     result = invoke("log")
 
     assert result.exit_code == 0
-    assert "today" in result.output
-    assert "search" in result.output
+    assert result.output == ""
+
+
+def test_log_today_filters_by_the_stored_date(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    logs = ink_home / ".ink" / "logs"
+    logs.mkdir(parents=True)
+    (logs / "logging.txt").write_text(
+        "2020-01-01 09:00 | old line\n", encoding="utf-8"
+    )
+    invoke("log", "today's line")
+
+    result = invoke("log", "--today")
+
+    assert result.exit_code == 0
+    assert "today's line" in result.output
+    assert "old line" not in result.output
+
+
+def test_log_read_subcommand_words_are_plain_text(
+    invoke: Callable[..., Result],
+) -> None:
+    invoke("log", "today")
+    invoke("log", "list")
+    invoke("log", "search")
+
+    result = invoke("log")
+
+    assert result.exit_code == 0
+    assert "| today" in result.output
+    assert "| list" in result.output
+    assert "| search" in result.output
+
+
+def test_log_limit_and_grep(invoke: Callable[..., Result]) -> None:
+    invoke("log", "bought milk")
+    invoke("log", "fixed the parser")
+    invoke("log", "Fixed the parser again")
+
+    limited = invoke("log", "-n", "1")
+    found = invoke("log", "-g", "parser")
+    sensitive = invoke("log", "-g", "Fixed")
+    insensitive = invoke("log", "-i", "-g", "fixed")
+    missing = invoke("log", "-g", "nothing-matches")
+
+    assert limited.exit_code == 0
+    assert "Fixed the parser again" in limited.output
+    assert "bought milk" not in limited.output
+    assert len(limited.output.splitlines()) == 1
+    assert found.exit_code == 0
+    assert "fixed the parser" in found.output
+    assert "bought milk" not in found.output
+    assert sensitive.exit_code == 0
+    assert "Fixed the parser again" in sensitive.output
+    assert "fixed the parser\n" not in sensitive.output
+    assert insensitive.exit_code == 0
+    assert "fixed the parser" in insensitive.output
+    assert "Fixed the parser again" in insensitive.output
+    assert missing.exit_code == 1
+    assert missing.output == ""
+
+
+def test_log_grep_rejects_an_invalid_pattern(
+    invoke: Callable[..., Result],
+) -> None:
+    result = invoke("log", "-g", "[")
+
+    assert result.exit_code == 2
+    assert "Invalid search pattern" in result.output
+
+
+def test_log_rejects_read_options_with_text(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    result = invoke("log", "--today", "hello")
+
+    assert result.exit_code == 2
+    assert "cannot be combined" in result.output
+    assert not (ink_home / ".ink" / "logs" / "logging.txt").exists()
+
+
+def test_log_reads_stdin_lines(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    result = invoke("log", input="from pipe\n\nsecond line\n")
+
+    log_file = ink_home / ".ink" / "logs" / "logging.txt"
+    stored = log_file.read_text(encoding="utf-8")
+    assert result.exit_code == 0
+    assert len(stored.splitlines()) == 2
+    assert "| from pipe" in stored
+    assert "| second line" in stored
+    assert "| \n" not in stored
+
+
+def test_log_dash_reads_stdin(invoke: Callable[..., Result]) -> None:
+    result = invoke("log", "-", input="dash entry\n")
+
+    read = invoke("log")
+    assert result.exit_code == 0
+    assert "dash entry" in read.output
+
+
+def test_log_follow_streams_new_entries_and_exits_on_interrupt(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime
+
+    from ink.core.utils import log_parser
+
+    log_file = ink_home / ".ink" / "logs" / "logging.txt"
+    log_file.parent.mkdir(parents=True)
+    calls = 0
+
+    def fake_sleep(_seconds: float) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            with log_file.open("a", encoding="utf-8") as handle:
+                handle.write(log_parser("while following", datetime.now()) + "\n")
+            return
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("ink.log.commands.show.time.sleep", fake_sleep)
+
+    result = invoke("log", "-f", "-n", "0")
+
+    assert result.exit_code == 130
+    assert "while following" in result.output
+
+
+def test_log_path_prints_the_file_without_creating_it(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    result = invoke("log", "--path")
+
+    path = ink_home / ".ink" / "logs" / "logging.txt"
+    assert result.exit_code == 0
+    assert result.output.strip() == str(path)
+    assert not path.exists()
+
+
+def test_log_double_dash_appends_text_that_looks_like_an_option(
+    invoke: Callable[..., Result],
+) -> None:
+    result = invoke("log", "--", "-n")
+    read = invoke("log")
+
+    assert result.exit_code == 0
+    assert "| -n" in read.output
+
+
+def test_log_path_rejects_combining_read_flags(
+    invoke: Callable[..., Result],
+) -> None:
+    result = invoke("log", "--path", "--today")
+
+    assert result.exit_code == 2
+    assert "cannot be combined" in result.output
+
+
+def test_log_ignore_case_requires_grep(invoke: Callable[..., Result]) -> None:
+    result = invoke("log", "-i")
+
+    assert result.exit_code == 2
+    assert "needs `--grep REGEX`" in result.output
+
+
+def test_log_help_lists_unix_options(invoke: Callable[..., Result]) -> None:
+    result = invoke("log", "--help")
+
+    assert result.exit_code == 0
+    for option in ("--lines", "--follow", "--today", "--grep", "--path"):
+        assert option in result.output
 
 
 def test_tui_refuses_a_non_interactive_terminal(
@@ -390,7 +543,7 @@ def test_log_invalid_encoding_exits_cleanly(
     logs.mkdir(parents=True)
     (logs / "logging.txt").write_bytes(b"\xff\xfe bad")
 
-    result = invoke("log", "list")
+    result = invoke("log")
 
     assert result.exit_code == 1
     assert "Traceback" not in result.output
@@ -403,7 +556,7 @@ def test_log_directory_path_exits_cleanly(
     logs = ink_home / ".ink" / "logs"
     (logs / "logging.txt").mkdir(parents=True)
 
-    result = invoke("log", "list")
+    result = invoke("log")
 
     assert result.exit_code == 1
     assert "Traceback" not in result.output
@@ -418,7 +571,7 @@ def test_log_keeps_entries_one_physical_line(
     log_file = ink_home / ".ink" / "logs" / "logging.txt"
     assert result.exit_code == 0
     assert len(log_file.read_text(encoding="utf-8").splitlines()) == 1
-    listed = invoke("log", "list")
+    listed = invoke("log")
     assert listed.exit_code == 0
     assert len(listed.output.splitlines()) == 1
     assert "line two" in listed.output
@@ -430,7 +583,7 @@ def test_log_list_preserves_literal_markup_and_tabs(
     text = "tabs\there [bold red]markup[/bold red]"
     invoke("log", text)
 
-    result = invoke("log", "list")
+    result = invoke("log")
 
     assert result.exit_code == 0
     assert "\t" in result.output
@@ -442,7 +595,7 @@ def test_log_list_does_not_pass_ansi_escapes_through(
 ) -> None:
     invoke("log", "ansi \x1b[31mred\x1b[0m")
 
-    result = invoke("log", "list")
+    result = invoke("log")
 
     assert result.exit_code == 0
     assert "\x1b[" not in result.output

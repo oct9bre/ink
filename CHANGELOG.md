@@ -21,6 +21,15 @@
   automatically.
 - `shard` is installed from `github.com/oct9bre/shard-cli` for Explore mode,
   with an optional `soul` extra for on-demand Soul playback.
+- `ink log` now follows Unix stream conventions: `ink log` prints the log,
+  `ink log "text"` appends, piped stdin appends one entry per non-empty line,
+  and reading is driven by flags (`-n/--lines`, `-f/--follow`, `--today`,
+  `-g/--grep`, `-i/--ignore-case`, `--path`). Piped output is plain text and
+  `--grep` exits 1 when nothing matches, like `grep`. The old
+  `today`/`list`/`search` first-word subcommands are gone, so `ink log today`
+  now records the word "today".
+- Documentation screenshots use transparent corners and no white outer frame,
+  so they sit cleanly on GitHub's dark theme.
 
 ### Added
 
@@ -103,11 +112,6 @@
   inner text without tripping over Soul's marker styles.
 - `ink note new` no longer claims a brand-new note already exists. `Storage`
   now reports whether it actually created the file.
-- `ink log "text"` works as documented. `log` is one command that dispatches on
-  its first word, so `ink log today`, `ink log list` and `ink log search QUERY`
-  read the log back without a nested `log log`.
-- `ink log today` no longer crashes on a fresh install; it creates the log
-  directory and says "No logs yet" instead.
 - Missing notes exit with status 1 for `read`, `edit`, `delete` and `glow`,
   instead of printing and returning success.
 - `ink tui` refuses a non-interactive terminal instead of failing inside

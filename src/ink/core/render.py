@@ -322,10 +322,11 @@ def _paint(text: str, style: Style) -> str:
     return style.render(text, color_system=console.color_system)
 
 
-def display_lines(lines: list[str], empty_message: str) -> None:
+def display_lines(lines: list[str], empty_message: str | None) -> None:
     """Print each line literally, styled like TUI metadata, controls escaped."""
     if not lines:
-        console.print(Text(empty_message, style=DIM))
+        if empty_message:
+            console.print(Text(empty_message, style=DIM))
         return
 
     for line in lines:

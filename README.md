@@ -14,7 +14,7 @@ $ ink note new "First Thought"
 ✓ Created new note: first-thought.md
 
 $ ink log "the lamp answered"
-$ ink log today
+$ ink log
 2026-12-19 18:34 | the lamp answered
 ```
 
@@ -133,11 +133,24 @@ unless given `--yes`.
 ## Logs
 
 ```bash
-ink log "the lamp answered"      # append a line
-ink log today                    # only today's lines
-ink log list                     # the whole log
-ink log search lamp              # lines containing "lamp"
+ink log "the lamp answered"          # append one entry
+printf 'one\ntwo\n' | ink log        # append one entry per stdin line
+ink log                               # print the whole log
+ink log -n 20                         # last 20 entries
+ink log --today                       # only today's entries
+ink log -g lamp                       # entries matching a regular expression
+ink log -i -g lamp                    # same, ignoring case
+ink log -f                            # follow new entries like tail -f
+ink log --path                        # print the log file path
 ```
+
+`ink log` is a flat Unix-style command: text arguments are the entry, piped
+stdin appends one entry per non-empty line, and reading is driven by flags.
+Use `--` before text that starts with a dash (`ink log -- -n`). The output is
+plain when piped, so `ink log | grep`, `ink log -n 20 > notes.txt` and
+`ink log --path` compose with other tools. `--grep` is case-sensitive regex
+search and exits 1 when nothing matches, like `grep`; `-i` makes it
+case-insensitive.
 
 Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 
@@ -147,7 +160,7 @@ Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 
 Newlines and backslashes in a log entry are escaped in storage so one entry
 is always one physical line. Entries are capped at 4096 characters. When
-listed, Rich markup is shown literally, tabs are preserved, and control
+read back, Rich markup is shown literally, tabs are preserved, and control
 characters such as ANSI escapes are displayed as `\x1b`-style text instead of
 being sent to the terminal.
 
@@ -348,11 +361,12 @@ ruff check src tests
 
 - `0` — success
 - `1` — missing note or recording, an unknown directory or vault name, a failed
-  editor or optional tool, unreadable data, or a command that needs an
-  interactive terminal (`tui`, `open`, `ink <target>`, `explore`,
-  `note replay`, `note new`, `note edit`, `note select`, or `note delete`
-  without `--yes`)
+  editor or optional tool, unreadable data, `ink log --grep` matching nothing,
+  or a command that needs an interactive terminal (`tui`, `open`,
+  `ink <target>`, `explore`, `note replay`, `note new`, `note edit`,
+  `note select`, or `note delete` without `--yes`)
 - `2` — malformed command line, or a log entry over 4096 characters
+- `130` — `ink log --follow` interrupted with Ctrl+C
 
 ## License
 

@@ -1,8 +1,9 @@
 """Ink's command line.
 
-`ink log "text"` appends a line; `ink log today` shows the day. `log` is one
-command that dispatches on its first word rather than a group, because a group
-callback argument would swallow the subcommand names.
+`ink log "text"` appends a line, `ink log` prints it, and piped stdin appends
+one entry per line. The log command is one flat command rather than a group so
+text can look like anything; read options are ordinary flags (`-n`, `-f`,
+`-g`, `--today`, `--path`).
 """
 
 from __future__ import annotations
@@ -207,46 +208,131 @@ def explore(
 
 # --- log commands ---
 
-# One command rather than a group: `ink log "text"` has to accept arbitrary
-# text, and a group callback argument would swallow `today`/`list`/`search`.
+# One flat command, like `logger` or `tail`: text is data, and reading is
+# driven by flags rather than magic first words such as today/list/search.
 
 _LOG_HELP = (
-    "Text to append to today's log. Use `ink log today`, `ink log list`, "
-    "or `ink log search QUERY` to read it back."
+    "Text to append to today's log. With no text, print the log; when stdin "
+    "is piped, append each line from stdin instead."
 )
+
+
+def _stdin_is_tty() -> bool:
+    try:
+        return sys.stdin.isatty()
+    except (AttributeError, ValueError):
+        return True
+
+
+def _read_stdin() -> str:
+    try:
+        return sys.stdin.read()
+    except (OSError, UnicodeError) as exc:
+        display_error(f"Could not read stdin: {exc}")
+        raise typer.Exit(code=1) from None
 
 
 @app.command("log")
 def log_command(
-    ctx: typer.Context,
     args: Annotated[list[str] | None, typer.Argument(help=_LOG_HELP)] = None,
-):
-    """Append a line to the log, or read it back."""
-    if not args:
-        typer.echo(ctx.get_help())
+    count: Annotated[
+        int | None,
+        typer.Option(
+            "-n",
+            "--lines",
+            min=0,
+            help="Print only the last N entries.",
+        ),
+    ] = None,
+    follow: Annotated[
+        bool,
+        typer.Option(
+            "-f",
+            "--follow",
+            help="Wait for new entries as they are written.",
+        ),
+    ] = False,
+    today: Annotated[
+        bool,
+        typer.Option("--today", help="Only show today's entries."),
+    ] = False,
+    grep: Annotated[
+        str | None,
+        typer.Option(
+            "-g",
+            "--grep",
+            metavar="REGEX",
+            help="Only show entries matching the regular expression.",
+        ),
+    ] = None,
+    ignore_case: Annotated[
+        bool,
+        typer.Option(
+            "-i",
+            "--ignore-case",
+            help="Make --grep case-insensitive.",
+        ),
+    ] = False,
+    path_only: Annotated[
+        bool,
+        typer.Option("--path", help="Print the log file path and exit."),
+    ] = False,
+) -> None:
+    """Append a line to the log, print it, or follow it."""
+    from .log.commands.log import append_log_lines
+    from .log.commands.show import (
+        compile_pattern,
+        follow_logs,
+        log_storage,
+        show_logs,
+    )
+
+    if ignore_case and grep is None:
+        display_error("`--ignore-case` needs `--grep REGEX`.")
+        raise typer.Exit(code=2)
+
+    text = list(args or [])
+    read_options = (
+        count is not None
+        or follow
+        or today
+        or grep is not None
+    )
+
+    if path_only:
+        if text or read_options:
+            display_error("`--path` cannot be combined with text or read options.")
+            raise typer.Exit(code=2)
+        typer.echo(str(log_storage().filepath))
         return
 
-    action, rest = args[0], args[1:]
-
-    if action == "today" and not rest:
-        from .log.commands.today import show_output
-
-        show_output()
-    elif action == "list" and not rest:
-        from .log.commands.show import list_logs
-
-        list_logs()
-    elif action == "search":
-        if not rest:
-            display_error("`ink log search` needs a query.")
+    if text:
+        if read_options:
+            display_error("Log text cannot be combined with read options.")
             raise typer.Exit(code=2)
-        from .log.commands.show import search_logs
+        if text == ["-"]:
+            data = _read_stdin()
+            append_log_lines(
+                [line for line in data.splitlines() if line.strip()]
+            )
+        else:
+            append_log_lines([" ".join(text)])
+        return
 
-        search_logs(" ".join(rest))
+    if not read_options and not _stdin_is_tty():
+        data = _read_stdin()
+        if data:
+            append_log_lines(
+                [line for line in data.splitlines() if line.strip()]
+            )
+            return
+        # An empty pipe behaves like a bare read.
+
+    pattern = compile_pattern(grep, ignore_case)
+    if follow:
+        follow_logs(count=count, today=today, pattern=pattern)
     else:
-        from .log.commands.log import get_logging
-
-        get_logging(" ".join(args))
+        show_logs(count=count, today=today, pattern=pattern)
 
 
 # --- app commands ---
