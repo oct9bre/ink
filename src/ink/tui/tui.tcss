@@ -17,6 +17,20 @@ InkMainScreen {
     scrollbar-corner-color: transparent;
 }
 
+/* --- text selection -------------------------------------------------- */
+Screen {
+    & > .screen--selection {
+        background: #26385a;
+        color: #e7edf9;
+    }
+}
+Input {
+    & > .input--selection {
+        background: #26385a;
+        color: #e7edf9;
+    }
+}
+
 #topbar {
     height: 1;
     padding: 0 2;
@@ -202,6 +216,40 @@ SidebarHandle:hover {
     color: #7c879c;
 }
 
+/* --- tables in rendered Markdown ------------------------------------- */
+MarkdownTable {
+    width: 1fr;
+    margin: 1 0 1 0;
+}
+MarkdownTableContent {
+    width: 1fr;
+    background: #151a24;
+    border: round #252c3b;
+    keyline: none;
+    grid-gutter: 0 0;
+    padding: 0;
+}
+MarkdownTableCellContents {
+    padding: 0 1;
+    background: #151a24;
+    color: #c6cedd;
+    border-bottom: solid #252c3b;
+}
+MarkdownTableCellContents.header {
+    background: #1c2537;
+    color: #7dcfff;
+    text-style: bold;
+}
+MarkdownTableCellContents.last-row {
+    border-bottom: none;
+}
+MarkdownTableCellContents.align-center {
+    text-align: center;
+}
+MarkdownTableCellContents.align-right {
+    text-align: right;
+}
+
 /* --- context card ---------------------------------------------------- */
 #right-panel {
     width: 36;
@@ -210,9 +258,28 @@ SidebarHandle:hover {
     background: #151a24;
     border: round #252c3b;
 }
-#right-content {
-    height: 1fr;
+#meta-content {
+    height: auto;
     padding: 0 1;
+    background: #151a24;
+}
+#links-window {
+    height: auto;
+    max-height: 14;
+    margin-top: 1;
+    padding: 0 0 0 1;
+    background: #151a24;
+}
+#outline-window {
+    height: 1fr;
+    margin-top: 1;
+    padding: 0 0 0 1;
+    background: #151a24;
+}
+#links-content,
+#outline-content {
+    height: auto;
+    width: 1fr;
     background: #151a24;
 }
 
@@ -450,6 +517,7 @@ ExploreMapScreen {
     border-top: solid #252c3b;
 }
 #explore-map-scroll {
+    width: 100%;
     height: 1fr;
     align-horizontal: center;
     align-vertical: middle;
@@ -459,6 +527,7 @@ ExploreMapScreen {
 #explore-map-canvas {
     width: auto;
     height: auto;
+    text-wrap: nowrap;
 }
 #explore-map-foot {
     height: 1;
@@ -466,6 +535,8 @@ ExploreMapScreen {
 }
 #explore-map-legend {
     width: 1fr;
+    text-wrap: nowrap;
+    overflow: hidden;
 }
 #explore-map-keys {
     width: auto;

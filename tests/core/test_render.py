@@ -64,3 +64,19 @@ def test_display_note_content_hides_soul_directives(capsys) -> None:
     assert "Before this phrase after." in output
     assert "bb9af7" not in output
     assert "fade" not in output
+
+
+def test_display_note_content_draws_tables_as_ink_cards(capsys) -> None:
+    display_note_content(
+        "rain.md",
+        "| Return period | Depth (mm) |\n"
+        "| :--- | ---: |\n"
+        "| 10 years | 54.2 |\n",
+    )
+
+    output = capsys.readouterr().out
+    assert "Return period" in output
+    assert "Depth (mm)" in output
+    assert "10 years" in output
+    assert "54.2" in output
+    assert "╭" in output and "┬" in output and "╰" in output

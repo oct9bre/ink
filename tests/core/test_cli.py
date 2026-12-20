@@ -562,3 +562,216 @@ def test_explore_without_a_title_picks_the_newest_note(
 
     assert result.exit_code == 0
     assert launched == [(notes, "newer")]
+
+
+def _write(path: Path, text: str = "") -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_bare_ink_opens_a_directory_as_a_vault(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "Projects" / "Study Vault"
+    home_note = _write(vault / "Home.md", "# Home\n")
+    _write(vault / "01 Foundations" / "Watershed.md", "rain\n")
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke(str(vault))
+
+    assert result.exit_code == 0
+    assert launched == [(home_note, vault)]
+
+
+def test_bare_ink_opens_a_vault_by_name(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "Documents" / "Study Vault"
+    home_note = _write(vault / "Home.md", "# Home\n")
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke("Study Vault")
+
+    assert result.exit_code == 0
+    assert launched == [(home_note, vault)]
+
+
+def test_bare_ink_opens_a_note_path_in_its_folder(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "vault"
+    note = _write(vault / "02 Rainfall" / "IDF.md", "# IDF\n")
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke(str(note))
+
+    assert result.exit_code == 0
+    assert launched == [(note, note.parent)]
+
+
+def test_bare_ink_rejects_an_unknown_name(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    launched: list[object] = []
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append(note),
+    )
+
+    result = invoke("nothing-here")
+
+    assert result.exit_code == 1
+    assert "No note, directory, or vault named 'nothing-here'" in result.output
+    assert launched == []
+
+
+def test_bare_ink_refuses_a_vault_without_a_terminal(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "vault"
+    _write(vault / "Home.md", "# Home\n")
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: False)
+
+    result = invoke(str(vault))
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output
+
+
+def test_ink_open_named_note_from_ink_notes(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    note = _write(ink_home / ".ink" / "notes" / "first-thought.md", "hello\n")
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke("open", "First Thought")
+
+    assert result.exit_code == 0
+    assert launched == [(note, None)]
+
+
+def test_explore_accepts_a_directory_and_resolves_a_vault_note(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "Projects" / "Study Vault"
+    _write(
+        vault / "Home.md",
+        "# Home\n\nSee [[Watershed and the Hydrologic Cycle]].\n",
+    )
+    _write(
+        vault / "01 Foundations" / "Watershed and the Hydrologic Cycle.md",
+        "rain\n",
+    )
+    launched: list[tuple[Path, str]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.tui.explore.run_explore",
+        lambda notes_dir, start_id: launched.append((notes_dir, start_id)),
+    )
+
+    result = invoke("explore", "--dir", str(vault), "Watershed and the Hydrologic Cycle")
+
+    assert result.exit_code == 0
+    assert launched == [(vault.resolve(), "Watershed and the Hydrologic Cycle")]
+
+
+def test_explore_dir_without_notes_exits_nonzero(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty = ink_home / "empty"
+    empty.mkdir()
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+
+    result = invoke("explore", "--dir", str(empty))
+
+    assert result.exit_code == 1
+    assert "No notes found" in result.output
+
+
+def test_ink_open_without_a_target_opens_inks_tui(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke("open")
+
+    assert result.exit_code == 0
+    assert launched == [(None, None)]
+
+
+def test_ink_open_without_a_target_refuses_without_a_terminal(
+    invoke: Callable[..., Result],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: False)
+
+    result = invoke("open")
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output
+
+
+def test_ink_open_resolves_a_note_named_under_a_vault(
+    invoke: Callable[..., Result],
+    ink_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    vault = ink_home / "Projects" / "Study Vault"
+    _write(vault / "Home.md", "# Home\n")
+    note = _write(vault / "01 Foundations" / "Watershed.md", "# Watershed\n")
+    launched: list[tuple[Path | None, Path | None]] = []
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr(
+        "ink.cli._launch_tui",
+        lambda note=None, root=None: launched.append((note, root)),
+    )
+
+    result = invoke("open", "Study Vault/01 Foundations/Watershed.md")
+
+    assert result.exit_code == 0
+    assert launched == [(note.resolve(), vault.resolve())]

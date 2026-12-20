@@ -19,8 +19,8 @@ from pygments.token import (
 )
 from pygments.token import Error as PygmentsError
 from rich import box
-from rich.console import Console
-from rich.markdown import Heading, Markdown
+from rich.console import Console, ConsoleOptions, RenderResult
+from rich.markdown import Heading, Markdown, TableElement
 from rich.panel import Panel
 from rich.style import Style
 from rich.syntax import PygmentsSyntaxTheme
@@ -132,12 +132,50 @@ class _InkHeading(Heading):
     }
 
 
+class _InkTableElement(TableElement):
+    """A Markdown table in Ink's card, keeping the source's column alignment."""
+
+    def __rich_console__(
+        self, console: Console, options: ConsoleOptions
+    ) -> RenderResult:
+        table = Table(
+            box=box.ROUNDED,
+            border_style=BORDER,
+            style=f"on {PANEL}",
+            pad_edge=True,
+            show_edge=True,
+            collapse_padding=True,
+            header_style=f"bold {CYAN} on #1c2537",
+            row_styles=["", f"on {PANEL_DEEP}"],
+        )
+
+        if self.header is not None and self.header.row is not None:
+            for column in self.header.row.cells:
+                heading = column.content.copy()
+                heading.stylize(f"bold {CYAN}")
+                justify = (
+                    column.justify
+                    if column.justify in ("left", "center", "right")
+                    else None
+                )
+                if justify is not None:
+                    heading.justify = justify
+                table.add_column(heading, justify=justify)
+
+        if self.body is not None:
+            for row in self.body.rows:
+                table.add_row(*[element.content for element in row.cells])
+
+        yield table
+
+
 class InkMarkdown(Markdown):
-    """Rich Markdown with Ink's heading alignment."""
+    """Rich Markdown with Ink's heading alignment and table card."""
 
     elements: ClassVar[dict[str, type]] = {
         **Markdown.elements,
         "heading_open": _InkHeading,
+        "table_open": _InkTableElement,
     }
 
 

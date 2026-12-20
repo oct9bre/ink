@@ -15,17 +15,23 @@ from typing import ClassVar
 from rich.style import Style
 from rich.text import Text
 from textual.app import App, ComposeResult
-from textual.containers import Container, Horizontal, Vertical
+from textual.containers import (
+    Container,
+    Horizontal,
+    Vertical,
+    VerticalScroll,
+)
 from textual.events import MouseDown, MouseMove, MouseUp, Resize
 from textual.screen import ModalScreen, Screen
 from textual.widget import Widget
-from textual.widgets import Input, Label, ListItem, ListView, Markdown, Static, TextArea
+from textual.widgets import Input, Label, ListItem, ListView, Static, TextArea
 from textual.widgets.text_area import TextAreaTheme
 
 from ..core.config import Config
 from ..core.models import Note
 from ..core.soul_markup import strip_soul_markup
 from ..core.storage import Storage, atomic_write_text
+from ..core.vault import iter_notes, note_filename, start_note
 from .chrome import (
     NORMAL_BADGE_STYLE,
     display_path,
@@ -45,6 +51,7 @@ from .context import (
 from .echo import Session, open_session, record_change, save_session
 from .graph import link_graph
 from .highlight import MARKDOWN_STYLES, MarkdownTextArea
+from .markdown import InkMarkdown, PreviewMarkdown
 from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
@@ -179,7 +186,7 @@ class InkMainScreen(Screen):
             if search.value:
                 search.value = ""
             elif self.app._previewing:
-                self.query_one("#preview", Markdown).focus()
+                self.query_one("#preview", InkMarkdown).focus()
             else:
                 self.query_one("#editor", TextArea).focus()
             return
@@ -207,10 +214,18 @@ class InkTUI(App):
         ("ctrl+q", "quit", "Quit"),
     ]
 
-    def __init__(self, initial_note: Path | None = None) -> None:
+    def __init__(
+        self,
+        initial_note: Path | None = None,
+        root: Path | None = None,
+    ) -> None:
         use_ink_scrollbar()
         super().__init__()
         self.initial_note = initial_note
+        # None keeps Ink's own flat notes space. A root opens somebody else's
+        # directory as a vault: recursive, read as-is, never converted.
+        self.root = root if root is not None else Config("notes").path
+        self.vault_mode = root is not None
         self.notes: list[Path] = []
         self.visible_notes: list[Path] = []
         self.session: Session | None = None
@@ -254,9 +269,13 @@ class InkTUI(App):
                     soft_wrap=True,
                     placeholder="Press Ctrl+N to start a note, or pick one on the left.",
                 )
-                yield Markdown("", id="preview")
+                yield PreviewMarkdown("", id="preview")
             with Vertical(id="right-panel"):
-                yield Static(Text(""), id="right-content")
+                yield Static(Text(""), id="meta-content")
+                with VerticalScroll(id="links-window"):
+                    yield Static(Text(""), id="links-content")
+                with VerticalScroll(id="outline-window"):
+                    yield Static(Text(""), id="outline-content")
         with Vertical(id="footer"):
             with Horizontal(id="status-line"):
                 yield Static(Text(""), id="status-left")
@@ -267,9 +286,11 @@ class InkTUI(App):
         editor = self.query_one("#editor", TextArea)
         editor.register_theme(INK_TEXTAREA_THEME)
         editor.theme = "ink"
-        self.query_one("#preview", Markdown).display = False
+        self.query_one("#preview", InkMarkdown).display = False
         if self.notes:
             target = self.notes[0]
+            if self.vault_mode:
+                target = start_note(self.root) or target
             if self.initial_note is not None:
                 initial = next(
                     (
@@ -294,16 +315,19 @@ class InkTUI(App):
     # --- notes and their context ---------------------------------------
 
     def _scan_notes(self) -> None:
-        directory = Config("notes").path
-        paths = (
-            sorted(
-                directory.glob("*.md"),
-                key=lambda path: path.stat().st_mtime,
-                reverse=True,
+        if self.vault_mode:
+            paths = iter_notes(self.root)
+        else:
+            directory = self.root
+            paths = (
+                sorted(
+                    directory.glob("*.md"),
+                    key=lambda path: path.stat().st_mtime,
+                    reverse=True,
+                )
+                if directory.exists()
+                else []
             )
-            if directory.exists()
-            else []
-        )
         self.notes = paths
         self._note_text = {}
         self._note_tags = {}
@@ -314,21 +338,36 @@ class InkTUI(App):
         if text is None:
             try:
                 text = path.read_text(encoding="utf-8")
-            except OSError:
+            except (OSError, UnicodeError):
                 text = ""
         self._note_text[path] = text
         self._note_tags[path] = extract_tags(text)
 
+    def _vault_folder(self, path: Path) -> str:
+        """The folder a vault note sits in, relative to the vault root."""
+        try:
+            relative = path.relative_to(self.root)
+        except ValueError:
+            return ""
+        folder = " / ".join(relative.parts[:-1])
+        if len(folder) > 22:
+            folder = folder[:21].rstrip() + "…"
+        return folder
+
     def _note_meta(self, path: Path, now: datetime | None = None) -> Text:
         meta = Text()
-        try:
-            when = format_note_time(path.stat().st_mtime, now)
-        except OSError:
-            when = ""
-        if when:
-            meta.append(when, style=DIM)
-        tags = self._note_tags.get(path, [])[:2]
-        if when and tags:
+        folder = self._vault_folder(path) if self.vault_mode else ""
+        when = ""
+        if not folder:
+            try:
+                when = format_note_time(path.stat().st_mtime, now)
+            except OSError:
+                when = ""
+        label = folder or when
+        if label:
+            meta.append(label, style=DIM)
+        tags = self._note_tags.get(path, [])[: 1 if folder else 2]
+        if label and tags:
             meta.append("  ")
         for index, tag in enumerate(tags):
             if index:
@@ -397,7 +436,7 @@ class InkTUI(App):
             color = YELLOW if self._is_dirty() else TEXT
             title.append(self.current_path.name, style=f"bold {color}")
         self.query_one("#note-title", Label).update(title)
-        self.query_one("#right-content", Static).update(self._right_panel_text())
+        self._update_right_panel()
 
     def _topbar_text(self) -> Text:
         bar = Text()
@@ -405,7 +444,7 @@ class InkTUI(App):
         bar.append("ink", style=f"bold {BLUE}")
         bar.append(f" v{ink_version()}", style=DIM)
         bar.append("   ")
-        bar.append(display_path(Config("notes").path), style=TEXT)
+        bar.append(display_path(self.root), style=TEXT)
         bar.append("   ")
         if self.session is None or self.current_path is None:
             bar.append("● no note", style=DIM)
@@ -524,52 +563,67 @@ class InkTUI(App):
         total_width = self.size.width if width is None else width
         return keybar_line(self._keybar_summary_text(), self._key_hints(), total_width)
 
-    def _right_panel_text(self) -> Text:
-        content = Text()
+    def _update_right_panel(self) -> None:
+        meta, links, outline = self._right_panel_texts()
+        self.query_one("#meta-content", Static).update(meta)
+        self.query_one("#links-content", Static).update(links)
+        self.query_one("#outline-content", Static).update(outline)
+
+    def _right_panel_texts(self) -> tuple[Text, Text, Text]:
+        """The three right-pane sections, each in its own window.
+
+        Metadata is short and never scrolls; links and outline are separate
+        scroll windows so a long link graph or a deep heading tree gets Ink's
+        hairline scrollbar without pushing the other section off-screen.
+        """
         path = self.current_path
         if path is None or self.session is None:
-            content.append("No note open\n", style=f"bold {TEXT}")
-            content.append("Ctrl+N creates one.", style=FAINT)
-            return content
+            meta = Text()
+            meta.append("No note open\n", style=f"bold {TEXT}")
+            meta.append("Ctrl+N creates one.", style=FAINT)
+            return meta, Text(), Text()
 
         text = self.session.recorder.buffer
         stat = path.stat() if path.exists() else None
         section = f"bold {DIM}"
 
-        content.append("QUICK METADATA\n", style=section)
+        meta = Text()
+        meta.append("QUICK METADATA\n", style=section)
         if stat is not None:
             created = self._created_timestamp(path, stat)
-            content.append("Created    ", style=DIM)
-            content.append(format_note_date(created) + "\n", style=TEXT)
-            content.append("Modified   ", style=DIM)
-            content.append(format_note_time(stat.st_mtime) + "\n", style=TEXT)
-        content.append("Word Count: ", style=DIM)
-        content.append(f"{word_count(text)} words\n", style=TEXT)
+            meta.append("Created    ", style=DIM)
+            meta.append(format_note_date(created) + "\n", style=TEXT)
+            meta.append("Modified   ", style=DIM)
+            meta.append(format_note_time(stat.st_mtime) + "\n", style=TEXT)
+        meta.append("Word Count: ", style=DIM)
+        meta.append(f"{word_count(text)} words\n", style=TEXT)
 
-        content.append("\nLINKED NOTES\n", style=section)
-        links = extract_links(text)
+        links = Text()
+        links.append("LINKED NOTES\n", style=section)
+        extracted = extract_links(text)
         known = {note.stem.casefold(): note.stem for note in self.notes}
-        if links:
-            content.append_text(
-                link_graph(path.stem, links, known, max_width=30, max_links=4)
+        if extracted:
+            links.append_text(
+                link_graph(path.stem, extracted, known, max_width=30, max_links=4)
             )
         else:
-            content.append("No linked notes\n", style=DIM)
-            content.append("Use [[note-name]] to link.\n", style=FAINT)
+            links.append("No linked notes\n", style=DIM)
+            links.append("Use [[note-name]] to link.\n", style=FAINT)
 
-        content.append("\nOUTLINE\n", style=section)
+        outline = Text()
+        outline.append("OUTLINE\n", style=section)
         headings = extract_headings(text)
         if headings:
             level_colors = (BLUE, CYAN, MAGENTA, GREEN, YELLOW, ORANGE)
             for level, title in headings:
                 color = level_colors[min(level, 6) - 1]
-                content.append("  " * max(0, level - 1), style=FAINT)
-                content.append("#" * level + " ", style=f"bold {color}")
+                outline.append("  " * max(0, level - 1), style=FAINT)
+                outline.append("#" * level + " ", style=f"bold {color}")
                 style = f"bold {TEXT}" if level == 1 else TEXT
-                content.append(title + "\n", style=style)
+                outline.append(title + "\n", style=style)
         else:
-            content.append("No headings yet\n", style=DIM)
-        return content
+            outline.append("No headings yet\n", style=DIM)
+        return meta, links, outline
 
     def _update_tag_panel(self) -> None:
         panel = Text()
@@ -637,7 +691,7 @@ class InkTUI(App):
             index = 0
         self.load_note(self.visible_notes[index])
         if self._previewing:
-            self.query_one("#preview", Markdown).focus()
+            self.query_one("#preview", InkMarkdown).focus()
         else:
             self.query_one("#editor", TextArea).focus()
 
@@ -647,7 +701,12 @@ class InkTUI(App):
         """Save the current note if needed, then open ``path`` in the editor."""
         self._write_current_if_dirty()
 
-        self.session = open_session(path)
+        try:
+            session = open_session(path)
+        except (OSError, UnicodeError) as exc:
+            self.notify(f"Could not open {path.name}: {exc}", severity="error")
+            return
+        self.session = session
         self.current_path = path
         self._saved_text = path.read_text(encoding="utf-8") if path.exists() else ""
         self._saved_events = len(self.session.recorder.events)
@@ -659,13 +718,20 @@ class InkTUI(App):
         editor.move_cursor(editor.document.end)
         if self._previewing:
             self._refresh_preview()
-            preview = self.query_one("#preview", Markdown)
+            preview = self.query_one("#preview", InkMarkdown)
             if preview.display:
                 preview.focus()
         else:
             editor.focus()
         self._sync_list_selection()
         self._update_chrome()
+        self._reset_right_panel_scroll()
+
+    def _reset_right_panel_scroll(self) -> None:
+        """A newly opened note starts at the top of its links and outline."""
+        for widget_id in ("#links-window", "#outline-window"):
+            widget = self.query_one(widget_id, VerticalScroll)
+            widget.scroll_home(animate=False)
 
     def _is_dirty(self) -> bool:
         if self.session is None or self.current_path is None:
@@ -753,20 +819,42 @@ class InkTUI(App):
     def action_new_note(self) -> None:
         self.push_screen(NewNoteScreen(), self._note_created)
 
+    def _create_vault_note(self, title: str) -> Path | None:
+        """A vault note keeps its title as the filename; an existing file is opened."""
+        path = self.root / note_filename(title)
+        if path.is_dir():
+            self.notify(f"{path.name} is a directory.", severity="error")
+            return None
+        if not path.exists():
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(path, "")
+            except OSError as exc:
+                self.notify(f"Could not create note: {exc}", severity="error")
+                return None
+        self.notes = iter_notes(self.root)
+        self._cache_note(path)
+        return path
+
     def _note_created(self, title: str | None) -> None:
         if not title:
             return
 
-        note = Note(title)
-        storage = Storage(note.slug, Config(note.space).path)
-        storage.create_dir()
-        storage.create_file()
-        path = storage.filepath
+        if self.vault_mode:
+            path = self._create_vault_note(title)
+            if path is None:
+                return
+        else:
+            note = Note(title)
+            storage = Storage(note.slug, Config(note.space).path)
+            storage.create_dir()
+            storage.create_file()
+            path = storage.filepath
+            self._cache_note(path, "")
+            self.notes.insert(0, path)
 
         if self._previewing:
             self.action_toggle_preview()
-        self._cache_note(path, "")
-        self.notes.insert(0, path)
         self._search_query = ""
         search = self.query_one("#note-search", Input)
         if search.value:
@@ -778,7 +866,7 @@ class InkTUI(App):
     def _refresh_preview(self) -> None:
         if self.session is None:
             return
-        self.query_one("#preview", Markdown).update(
+        self.query_one("#preview", InkMarkdown).update(
             strip_soul_markup(self.session.recorder.buffer)
         )
 
@@ -788,7 +876,7 @@ class InkTUI(App):
             return
         self._previewing = not self._previewing
         editor = self.query_one("#editor", TextArea)
-        preview = self.query_one("#preview", Markdown)
+        preview = self.query_one("#preview", InkMarkdown)
         editor.display = not self._previewing
         preview.display = self._previewing
         if self._previewing:
@@ -828,11 +916,13 @@ class InkTUI(App):
         from .explore_graph import load_explore_graph
 
         try:
-            explore = load_explore_graph(Config("notes").path, self.current_path.stem)
+            explore = load_explore_graph(self.root, self.current_path.stem)
         except (KeyError, ValueError) as exc:
             self.notify(f"Could not explore links: {exc}", severity="warning")
             return
-        self.push_screen(ExploreScreen(explore, self.current_path.stem))
+        self.push_screen(
+            ExploreScreen(explore, self.current_path.stem, notes_dir=self.root)
+        )
 
     def action_show_palette(self) -> None:
         self.push_screen(CommandPalette(), self._run_command)
@@ -857,9 +947,9 @@ class InkTUI(App):
             self.action_quit()
 
 
-def launch_tui(note_path: Path | None = None) -> None:
-    """Open Ink's writing space, optionally focused on one note."""
-    InkTUI(initial_note=note_path).run()
+def launch_tui(note_path: Path | None = None, root: Path | None = None) -> None:
+    """Open Ink's writing space, optionally on a note or rooted at a vault."""
+    InkTUI(initial_note=note_path, root=root).run()
 
 
 def main() -> None:

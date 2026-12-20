@@ -37,18 +37,25 @@ from shard.tui.soul import (
 )
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import (
+    Horizontal,
+    ScrollableContainer,
+    Vertical,
+    VerticalScroll,
+)
 from textual.css.query import NoMatches
 from textual.events import Resize
 from textual.screen import ModalScreen
-from textual.widgets import Markdown, Static
+from textual.widgets import Static
 
 from ..core.config import Config
 from ..core.soul_markup import strip_soul_markup
+from ..core.vault import note_paths
 from .chrome import EXPLORE_BADGE_STYLE, display_path, keybar_line
 from .context import format_clock, word_count
 from .explore_graph import ExploreGraph, load_explore_graph
 from .explore_map import render_map
+from .markdown import InkMarkdown
 from .scrollbar import use_ink_scrollbar
 from .theme import (
     CYAN,
@@ -188,7 +195,7 @@ def links_line(explore: ExploreGraph, active_id: str) -> Text:
     return line
 
 
-class ExploreBody(Markdown):
+class ExploreBody(InkMarkdown):
     """Settled Markdown reading area for the current note."""
 
 
@@ -324,7 +331,7 @@ class ExploreMapScreen(ModalScreen[None]):
             yield Static(self._brand(), id="explore-map-brand")
             yield Static(self._meta(), id="explore-map-meta")
         yield Static(id="explore-map-rule-top")
-        with VerticalScroll(id="explore-map-scroll"):
+        with ScrollableContainer(id="explore-map-scroll"):
             yield Static(
                 render_map(self.engine, self.positions),
                 id="explore-map-canvas",
@@ -423,6 +430,7 @@ class ExploreScreen(ModalScreen[None]):
         *,
         soul: bool | None = None,
         standalone: bool = False,
+        notes_dir: Path | None = None,
     ) -> None:
         super().__init__()
         self.explore = explore
@@ -430,6 +438,8 @@ class ExploreScreen(ModalScreen[None]):
         self.world_name = world_name or explore.start_id
         self.use_soul = SOUL_AVAILABLE if soul is None else bool(soul and SOUL_AVAILABLE)
         self.standalone = standalone
+        self.notes_dir = notes_dir if notes_dir is not None else Config("notes").path
+        self._note_paths = note_paths(self.notes_dir)
         self._overflow = False
         self._generation = 0
         self._cancel = threading.Event()
@@ -551,7 +561,9 @@ class ExploreScreen(ModalScreen[None]):
 
     def _status_left_text(self) -> Text:
         status = Text()
-        path = Config("notes").path / f"{self.engine.active_id}.md"
+        path = self._note_paths.get(
+            self.engine.active_id, self.notes_dir / f"{self.engine.active_id}.md"
+        )
         status.append(display_path(path), style=TEXT)
         for part in ("UTF-8", "Markdown"):
             status.append(" ")
@@ -936,12 +948,14 @@ class ExploreApp(App[None]):
         world_name: str | None = None,
         *,
         soul: bool | None = None,
+        notes_dir: Path | None = None,
     ) -> None:
         use_ink_scrollbar()
         super().__init__()
         self.explore = explore
         self.world_name = world_name or explore.start_id
         self.soul = soul
+        self.notes_dir = notes_dir
 
     def on_mount(self) -> None:
         self.push_screen(
@@ -950,6 +964,7 @@ class ExploreApp(App[None]):
                 self.world_name,
                 soul=self.soul,
                 standalone=True,
+                notes_dir=self.notes_dir,
             )
         )
 
@@ -962,4 +977,4 @@ def run_explore(
 ) -> None:
     """Open Explore on ``start_id`` from the shell."""
     explore = load_explore_graph(notes_dir, start_id)
-    ExploreApp(explore, start_id, soul=soul).run()
+    ExploreApp(explore, start_id, soul=soul, notes_dir=notes_dir).run()

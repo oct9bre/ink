@@ -9,9 +9,15 @@ from rich.text import Text
 from textual.events import MouseMove
 from textual.widgets import Input, Label, ListView, Markdown, Static, TextArea
 
-from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen, SidebarHandle
+from ink.tui.app import (
+    INK_TEXTAREA_THEME,
+    CommandPalette,
+    InkTUI,
+    NewNoteScreen,
+    SidebarHandle,
+)
 from ink.tui.replay import ReplayScreen, format_time
-from ink.tui.theme import GREEN
+from ink.tui.theme import GREEN, SELECTION_BG, TEXT_BRIGHT
 
 
 def write_note(home: Path, name: str, text: str) -> Path:
@@ -104,6 +110,15 @@ def test_typing_records_events_and_saves_note_and_story(ink_home: Path) -> None:
             await pilot.pause(0.2)
             screen = app.screen
             assert isinstance(screen, ReplayScreen)
+            # Typing gaps are wall-clock deltas, so under load the replay can
+            # still be partway through when the screen first appears; wait for
+            # it to finish rather than asserting on a fixed delay.
+            deadline = asyncio.get_running_loop().time() + 3.0
+            while (
+                screen.replayer.buffer != "Helloxy"
+                and asyncio.get_running_loop().time() < deadline
+            ):
+                await pilot.pause(0.05)
             assert screen.replayer.buffer == "Helloxy"
             await pilot.press("q")
             await pilot.pause(0.1)
@@ -359,17 +374,19 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             assert keybar.size.height == 1
             assert "^Q Quit" in widget_text(keybar)
 
-            right = widget_text(app.query_one("#right-content", Static))
-            assert "QUICK METADATA" in right
-            assert "Word Count: 11 words" in right
-            assert "LINKED NOTES" in right
-            assert "◆ hydro" in right
-            assert "basin-map" in right
-            assert "missing (missing)" in right
-            assert "╭" in right and "┬" in right and "│" in right
-            assert "OUTLINE" in right
-            assert "# Hydro" in right
-            assert "## Method" in right
+            meta = widget_text(app.query_one("#meta-content", Static))
+            assert "QUICK METADATA" in meta
+            assert "Word Count: 11 words" in meta
+            links = widget_text(app.query_one("#links-content", Static))
+            assert "LINKED NOTES" in links
+            assert "◆ hydro" in links
+            assert "basin-map" in links
+            assert "missing (missing)" in links
+            assert "╭" in links and "┬" in links and "│" in links
+            outline = widget_text(app.query_one("#outline-content", Static))
+            assert "OUTLINE" in outline
+            assert "# Hydro" in outline
+            assert "## Method" in outline
 
             tags = widget_text(app.query_one("#tag-panel", Static))
             assert "#hydrology" in tags
@@ -506,6 +523,83 @@ def test_preview_toggles_between_editor_and_markdown(ink_home: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_preview_scrolls_with_the_keyboard(ink_home: Path) -> None:
+    body = "\n\n".join(
+        f"Paragraph {index} " + ("word " * 20) for index in range(60)
+    )
+    note = write_note(ink_home, "long-preview.md", f"# Long note\n\n{body}\n")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.2)
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.2)
+            preview = app.query_one("#preview", Markdown)
+            assert app.focused is preview
+            assert preview.max_scroll_y > 10
+
+            await pilot.press("pagedown")
+            await pilot.pause(0.2)
+            page_one = preview.scroll_y
+            assert page_one > 0
+
+            await pilot.press("space")
+            await pilot.pause(0.2)
+            assert preview.scroll_y > page_one
+
+            await pilot.press("down")
+            await pilot.pause(0.2)
+            line_down = preview.scroll_y
+            assert line_down > page_one
+
+            await pilot.press("up")
+            await pilot.pause(0.2)
+            assert page_one < preview.scroll_y < line_down
+
+            await pilot.press("end")
+            await pilot.pause(0.2)
+            assert preview.scroll_y == preview.max_scroll_y
+
+            await pilot.press("home")
+            await pilot.pause(0.2)
+            assert preview.scroll_y == 0
+
+            await pilot.press("j")
+            await pilot.pause(0.2)
+            assert preview.scroll_y == 1
+            await pilot.press("k")
+            await pilot.pause(0.2)
+            assert preview.scroll_y == 0
+
+    asyncio.run(scenario())
+
+
+def test_text_selection_uses_ink_palette(ink_home: Path) -> None:
+    note = write_note(ink_home, "selection.md", "# Selection\n\nPick this text.\n")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.2)
+            screen_selection = app.screen.get_component_styles("screen--selection")
+            assert screen_selection.background.hex.lower() == SELECTION_BG.lower()
+            assert screen_selection.color.hex.lower() == TEXT_BRIGHT.lower()
+
+            search_selection = app.query_one(
+                "#note-search", Input
+            ).get_component_styles("input--selection")
+            assert search_selection.background.hex.lower() == SELECTION_BG.lower()
+            assert search_selection.color.hex.lower() == TEXT_BRIGHT.lower()
+
+            editor_style = INK_TEXTAREA_THEME.selection_style
+            assert editor_style is not None
+            assert editor_style.bgcolor.name.lower() == SELECTION_BG.lower()
+            assert editor_style.color.name.lower() == TEXT_BRIGHT.lower()
+
+    asyncio.run(scenario())
+
+
 def test_search_filters_notes_and_clears_on_escape(ink_home: Path) -> None:
     base = 1_700_000_000.0
     alpha = write_note_at(ink_home, "alpha.md", "apples #fruit", base)
@@ -558,5 +652,274 @@ def test_right_panel_hides_on_narrow_terminal(ink_home: Path) -> None:
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             assert not app.query_one("#right-panel").display
+
+    asyncio.run(scenario())
+
+
+def write_vault(root: Path) -> tuple[Path, Path]:
+    root.mkdir(parents=True, exist_ok=True)
+    home = root / "Home.md"
+    home.write_text("# Home\n\nSee [[Watershed]].\n", encoding="utf-8")
+    nested = root / "01 Foundations" / "Watershed.md"
+    nested.parent.mkdir(parents=True, exist_ok=True)
+    nested.write_text("# Watershed\n\nBack to [[Home]].\n", encoding="utf-8")
+    state = root / ".obsidian" / "workspace.md"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text("state\n", encoding="utf-8")
+    return home, nested
+
+
+def test_vault_root_lists_nested_notes_and_opens_home(tmp_path: Path) -> None:
+    vault = tmp_path / "Study Vault"
+    home, nested = write_vault(vault)
+
+    async def scenario() -> None:
+        app = InkTUI(root=vault)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+
+            assert app.vault_mode
+            assert app.root == vault
+            assert app.notes == [nested, home]
+            assert app.current_path == home
+            assert len(app.query_one("#note-list", ListView).children) == 2
+            assert str(vault) in widget_text(app.query_one("#topbar", Static))
+            assert app._note_meta(nested).plain == "01 Foundations"
+            assert app._note_meta(home).plain != "01 Foundations"
+
+    asyncio.run(scenario())
+
+
+def test_vault_ctrl_g_explores_from_the_vault_root(tmp_path: Path) -> None:
+    from shard.core.models import Direction
+
+    from ink.tui.explore import ExploreScreen
+
+    vault = tmp_path / "Study Vault"
+    _home, nested = write_vault(vault)
+    keys = {
+        Direction.UP: "up",
+        Direction.DOWN: "down",
+        Direction.LEFT: "left",
+        Direction.RIGHT: "right",
+    }
+
+    async def scenario() -> None:
+        app = InkTUI(root=vault)
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+g")
+            await pilot.pause(0.2)
+
+            screen = app.screen
+            assert isinstance(screen, ExploreScreen)
+            assert screen.engine.active_id == "Home"
+            assert set(screen.engine.graph.nodes) == {"Home", "Watershed"}
+            assert screen._note_paths["Watershed"] == nested
+
+            direction = next(iter(screen.engine.current_slide.exits))
+            await pilot.press(keys[direction])
+            await pilot.pause(0.15)
+            assert screen.engine.active_id == "Watershed"
+            status = widget_text(screen.query_one("#status-left", Static))
+            assert "01 Foundations" in status
+
+    asyncio.run(scenario())
+
+
+def test_vault_new_note_keeps_the_title_as_filename(tmp_path: Path) -> None:
+    vault = tmp_path / "Study Vault"
+    write_vault(vault)
+
+    async def scenario() -> None:
+        app = InkTUI(root=vault)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+n")
+            await pilot.pause(0.1)
+            await pilot.press(*"Design Storm")
+            await pilot.press("enter")
+            await pilot.pause(0.2)
+
+            created = vault / "Design Storm.md"
+            assert created.is_file()
+            assert app.current_path == created
+            assert created in app.notes
+            assert not (vault / "design-storm.md").exists()
+
+    asyncio.run(scenario())
+
+
+def test_vault_new_note_opens_an_existing_file_untouched(tmp_path: Path) -> None:
+    vault = tmp_path / "Study Vault"
+    write_vault(vault)
+    existing = vault / "Design Storm.md"
+    existing.write_text("keep me\n", encoding="utf-8")
+
+    async def scenario() -> None:
+        app = InkTUI(root=vault)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+n")
+            await pilot.pause(0.1)
+            await pilot.press(*"Design Storm")
+            await pilot.press("enter")
+            await pilot.pause(0.2)
+
+            assert app.current_path == existing
+            assert existing.read_text(encoding="utf-8") == "keep me\n"
+            assert app.query_one("#editor", TextArea).text == "keep me\n"
+
+    asyncio.run(scenario())
+
+
+def test_vault_reports_a_note_that_is_not_utf8_instead_of_crashing(
+    tmp_path: Path,
+) -> None:
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    home = vault / "Home.md"
+    home.write_text("# Home\n", encoding="utf-8")
+    bad = vault / "Bad.md"
+    bad.write_bytes(b"bad \xff bytes\n")
+    os.utime(home, (1_000, 1_000))
+    os.utime(bad, (2_000, 2_000))
+
+    async def scenario() -> None:
+        app = InkTUI(root=vault, initial_note=bad)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+
+            assert bad in app.notes
+            assert app.session is None
+            assert app.current_path is None
+
+            app.load_note(home)
+            await pilot.pause()
+            assert app.current_path == home
+            assert app.query_one("#editor", TextArea).text == "# Home\n"
+
+    asyncio.run(scenario())
+
+
+def test_links_and_outline_get_their_own_scroll_windows(ink_home: Path) -> None:
+    from textual.containers import VerticalScroll
+
+    body = (
+        "# Hydro\n\n"
+        + "\n\n".join(
+            f"## Section {index}\n\n### Detail {index}" for index in range(1, 9)
+        )
+        + "\n\nSee [[atlas-basin]], [[idf-curves]], [[runoff]], [[gauge]], [[extra]].\n"
+    )
+    note = write_note(ink_home, "hydro.md", body)
+    for name in ("atlas-basin", "idf-curves", "runoff", "gauge"):
+        write_note(ink_home, f"{name}.md", f"# {name}\n")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+
+            links = app.query_one("#links-window", VerticalScroll)
+            outline = app.query_one("#outline-window", VerticalScroll)
+            assert links.max_scroll_y > 0
+            assert outline.max_scroll_y > 0
+            assert links.show_vertical_scrollbar
+            assert outline.show_vertical_scrollbar
+
+            links.scroll_to(y=4, animate=False)
+            outline.scroll_to(y=4, animate=False)
+            await pilot.pause()
+            assert links.scroll_y == 4
+            assert outline.scroll_y == 4
+            assert links.region.y < outline.region.y
+
+    asyncio.run(scenario())
+
+
+def test_short_note_shows_no_panel_scrollbars(ink_home: Path) -> None:
+    from textual.containers import VerticalScroll
+
+    note = write_note(ink_home, "short.md", "# Short\n\nSee [[other]].\n")
+    write_note(ink_home, "other.md", "# Other\n")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+
+            links = app.query_one("#links-window", VerticalScroll)
+            outline = app.query_one("#outline-window", VerticalScroll)
+            assert links.max_scroll_y == 0
+            assert outline.max_scroll_y == 0
+            assert not links.show_vertical_scrollbar
+            assert not outline.show_vertical_scrollbar
+
+    asyncio.run(scenario())
+
+
+def test_opening_another_note_resets_panel_scroll(ink_home: Path) -> None:
+    from textual.containers import VerticalScroll
+
+    def headings(title: str) -> str:
+        return f"# {title}\n\n" + "\n\n".join(
+            f"## Section {index}\n\n### Detail {index}" for index in range(1, 25)
+        )
+
+    long_note = write_note(ink_home, "long.md", headings("Long"))
+    other = write_note(ink_home, "other.md", headings("Other"))
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=long_note)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+
+            outline = app.query_one("#outline-window", VerticalScroll)
+            assert outline.max_scroll_y > 4
+            outline.scroll_to(y=4, animate=False)
+            await pilot.pause()
+            assert outline.scroll_y == 4
+
+            app.load_note(other)
+            await pilot.pause()
+            assert outline.max_scroll_y > 0
+            assert outline.scroll_y == 0
+
+    asyncio.run(scenario())
+
+
+def test_preview_tables_use_ink_palette_and_keep_column_alignment(
+    ink_home: Path,
+) -> None:
+    from ink.tui.markdown import InkMarkdown
+
+    note = write_note(
+        ink_home,
+        "rain.md",
+        "# Rainfall\n\n"
+        "| Return period | Depth (mm) |\n"
+        "| :--- | ---: |\n"
+        "| 10 years | 54.2 |\n",
+    )
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(150, 34)) as pilot:
+            await pilot.pause()
+            app.action_toggle_preview()
+            await pilot.pause()
+
+            preview = app.query_one("#preview", InkMarkdown)
+            table = preview.query_one("MarkdownTable")
+            cells = list(table.query("MarkdownTableCellContents"))
+            assert len(cells) == 4
+            assert "header" in cells[0].classes
+            assert "align-right" in cells[1].classes
+            assert "align-right" in cells[3].classes
+            assert cells[1].styles.text_align == "right"
+            assert str(cells[0].styles.color) == "Color(125, 207, 255)"
+            assert "last-row" in cells[2].classes
+            assert "last-row" in cells[3].classes
 
     asyncio.run(scenario())

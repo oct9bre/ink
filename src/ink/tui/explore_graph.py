@@ -20,6 +20,7 @@ from pathlib import Path
 from shard.core.graph import SlideGraph
 from shard.core.models import Direction, Slide
 
+from ..core.vault import note_paths
 from .context import extract_links
 
 VECTORS: tuple[tuple[int, int], ...] = ((0, -1), (1, 0), (0, 1), (-1, 0))
@@ -46,15 +47,11 @@ class ExploreGraph:
 
 
 def collect_notes(notes_dir: Path) -> dict[str, str]:
-    """Read every readable ``*.md`` note in a directory, keyed by stem."""
+    """Read every readable ``*.md`` note under a directory, keyed by stem."""
     texts: dict[str, str] = {}
-    if not notes_dir.is_dir():
-        return texts
-    for path in sorted(notes_dir.glob("*.md"), key=lambda item: item.name.casefold()):
-        if not path.is_file():
-            continue
+    for stem, path in note_paths(notes_dir).items():
         try:
-            texts[path.stem] = path.read_text(encoding="utf-8")
+            texts[stem] = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
     return texts

@@ -21,7 +21,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import Resize
 from textual.screen import Screen
-from textual.widgets import Markdown, Static
+from textual.widgets import Static
 
 from ..core.soul_markup import strip_soul_markup
 from .chrome import (
@@ -32,6 +32,7 @@ from .chrome import (
 )
 from .context import format_clock
 from .highlight import markdown_text
+from .markdown import InkMarkdown
 from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
@@ -93,7 +94,7 @@ class ReplayScreen(Screen[None]):
             yield Static(Text(""), id="replay-progress")
             with VerticalScroll(id="replay-scroll"):
                 yield Static(Text(""), id="replay-text")
-                yield Markdown("", id="replay-preview")
+                yield InkMarkdown("", id="replay-preview")
         with Vertical(id="footer"):
             with Horizontal(id="status-line"):
                 yield Static(Text(""), id="status-left")
@@ -101,7 +102,7 @@ class ReplayScreen(Screen[None]):
             yield Static(Text(""), id="keybar")
 
     def on_mount(self) -> None:
-        self.query_one("#replay-preview", Markdown).display = False
+        self.query_one("#replay-preview", InkMarkdown).display = False
         self._refresh_view()
         self._schedule_next()
 
@@ -237,7 +238,7 @@ class ReplayScreen(Screen[None]):
             markdown_text(self.replayer.buffer)
         )
         if self._previewing:
-            self.query_one("#replay-preview", Markdown).update(
+            self.query_one("#replay-preview", InkMarkdown).update(
                 strip_soul_markup(self.replayer.buffer)
             )
         self._update_footer()
@@ -250,7 +251,7 @@ class ReplayScreen(Screen[None]):
 
     def _apply_mode(self) -> None:
         self.query_one("#replay-text", Static).display = not self._previewing
-        self.query_one("#replay-preview", Markdown).display = self._previewing
+        self.query_one("#replay-preview", InkMarkdown).display = self._previewing
 
     # --- playback -------------------------------------------------------
 

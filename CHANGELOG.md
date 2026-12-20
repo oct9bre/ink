@@ -24,6 +24,13 @@
 
 ### Added
 
+- Vaults: `ink <directory>`, `ink <vault name>`, or `ink open <target>` opens
+  an existing directory of Markdown (an Obsidian vault, a study folder) in the
+  TUI instead of `~/.ink/notes`. Notes are read recursively, dot-directories
+  such as `.obsidian/` are skipped, a root `Home.md` opens first, the sidebar
+  shows each note's folder, and `Ctrl+G` explores links across the whole
+  vault. `ink explore --dir PATH` does the same from the shell. New notes keep
+  their title as the filename (`Design Storm.md`), and nothing is converted.
 - Ink's editor footer is two quiet rows instead of one cramped hint line: a
   thin status line (`~/.ink/notes/welcome.md • UTF-8 • Markdown • saved 05:32pm`
   on the left, `Ln 12, Col 1  (21%)  [Esc] menu` on the right) above a keycap
@@ -50,8 +57,30 @@
   blue), transparent background and the usual palette accents across the
   editor, preview, replay and Explore overlays. Screenshots:
   `docs/screenshots/scrollbar.png` and `scrollbar-preview.png`.
+- The right panel's LINKED NOTES and OUTLINE are separate scroll windows, each
+  with Ink's hairline scrollbar; metadata stays fixed, short sections do not
+  show a bar, and opening another note resets both to the top.
+- The Explore map pans on both axes: arrow keys scroll left/right as well as
+  up/down (and Shift+mouse wheel scrolls sideways), and the map canvas keeps
+  its full width instead of wrapping lines at the viewport edge.
+- Markdown tables render as Ink cards in the TUI preview, Replay preview,
+  Explore body and `ink note read`: rounded hairline frame, a header strip,
+  quiet row rules and the source's `left`/`center`/`right` column alignment.
+  Screenshot: `docs/screenshots/tables.png`.
+- `ink open` with no target opens Ink's own TUI, and `ink "Vault/Note.md"`
+  resolves the note inside a discovered vault while keeping the vault root for
+  wikilinks.
 
 ### Fixed
+
+- Selected text in the preview, right panel, Replay, Explore and search fields
+  now uses Ink's deep-navy selection (`#26385a` with bright text) instead of
+  Textual's default saturated blue; the editor already matched.
+- The `Ctrl+T` preview takes keyboard focus and scrolls without a mouse:
+  `↑`/`k` and `↓`/`j` move a line, `PageUp`/`PageDown` (or `Space`) move a
+  page, and `Home`/`End` jump to the top or bottom.
+- A vault note that is not valid UTF-8 stays listed instead of crashing the
+  TUI; opening it shows an error notice and the rest of the vault stays usable.
 
 - Rendered Markdown views — the editor's `Ctrl+T` preview, Replay's rendered
   preview, Explore's settled/fallback body and `ink note read` — now hide

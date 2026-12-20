@@ -20,10 +20,28 @@ from .core.version import ink_version
 
 style_typer_help()
 
+
+class InkGroup(typer.core.TyperGroup):
+    """Let ``ink <path|vault>`` fall through to ``ink open``.
+
+    A positional argument on the root callback would swallow subcommand names —
+    the same reason ``ink log`` dispatches on its first word. So the fallback
+    lives here: a first token that is not a command becomes ``open``'s
+    argument. Options are still parsed by Click before this runs, so
+    ``--version`` and unknown flags behave exactly as before.
+    """
+
+    def resolve_command(self, ctx, args):
+        if args and not args[0].startswith("-") and args[0] not in self.commands:
+            return super().resolve_command(ctx, ["open", *args])
+        return super().resolve_command(ctx, args)
+
+
 app = typer.Typer(
     name="ink",
     help="Ink CLI: a quiet place for notes and logs in the terminal.",
     add_completion=True,
+    cls=InkGroup,
 )
 
 note_app = typer.Typer(
@@ -144,31 +162,39 @@ def explore(
         str | None,
         typer.Argument(help="Note to start from (newest note when omitted)."),
     ] = None,
+    directory: Annotated[
+        str | None,
+        typer.Option(
+            "--dir",
+            "-d",
+            help="Directory of Markdown to explore instead of ~/.ink/notes.",
+        ),
+    ] = None,
 ):
     """Explore notes connected by \\[\\[wikilinks]]."""
     from .core.config import Config
-    from .core.models import Note
     from .core.render import display_error
+    from .core.utils import display_path
+    from .core.vault import find_note, iter_notes, newest_note
 
-    notes_dir = Config("notes").path
+    notes_dir = (
+        Path(directory).expanduser().resolve()
+        if directory is not None
+        else Config("notes").path
+    )
+
     if title is not None:
-        start = notes_dir / Note(title).slug
-        if not start.is_file():
-            display_error(f"Note '{title}' not found.")
+        start = find_note(notes_dir, title)
+        if start is None:
+            display_error(f"Note '{title}' not found in {display_path(notes_dir)}.")
             raise typer.Exit(code=1)
     else:
-        candidates: list[Path] = []
-        if notes_dir.is_dir():
-            for path in notes_dir.glob("*.md"):
-                try:
-                    if path.is_file():
-                        candidates.append(path)
-                except OSError:
-                    continue
-        if not candidates:
-            display_error("No notes found to explore.")
+        start = newest_note(iter_notes(notes_dir))
+        if start is None:
+            display_error(
+                f"No notes found to explore in {display_path(notes_dir)}."
+            )
             raise typer.Exit(code=1)
-        start = max(candidates, key=lambda path: path.stat().st_mtime)
 
     if not is_interactive():
         display_error("`ink explore` needs an interactive terminal.")
@@ -226,10 +252,47 @@ def log_command(
 # --- app commands ---
 
 
-def _launch_tui(note: Path | None = None) -> None:
+def _launch_tui(note: Path | None = None, root: Path | None = None) -> None:
     from .tui.app import launch_tui
 
-    launch_tui(note)
+    launch_tui(note, root)
+
+
+@app.command("open")
+def open_target(
+    target: Annotated[
+        str | None,
+        typer.Argument(
+            help="A directory, a vault name, or a note title. Omit to open Ink's TUI."
+        ),
+    ] = None,
+):
+    """Open a note, a directory of Markdown, or a vault name in the TUI."""
+    from .core.config import Config
+    from .core.vault import VaultError, resolve_open_target
+
+    if target is None:
+        if not is_interactive():
+            display_error("`ink open` needs an interactive terminal.")
+            raise typer.Exit(code=1)
+        _launch_tui()
+        return
+
+    try:
+        opened = resolve_open_target(
+            target,
+            home=Path.home(),
+            cwd=Path.cwd(),
+            notes_dir=Config("notes").path,
+        )
+    except VaultError as exc:
+        display_error(str(exc))
+        raise typer.Exit(code=1) from None
+
+    if not is_interactive():
+        display_error("`ink open` needs an interactive terminal.")
+        raise typer.Exit(code=1)
+    _launch_tui(opened.note, opened.root)
 
 
 @app.command("tui")

@@ -26,6 +26,8 @@ $ ink log today
 
 ![Ink TUI](docs/screenshots/tui.png)
 
+![Ink tables](docs/screenshots/tables.png)
+
 ![Ink footer](docs/screenshots/footer.png)
 
 ![Ink Replay](docs/screenshots/replay.png)
@@ -96,6 +98,17 @@ ink
 With an interactive terminal, `ink` opens the TUI. When piped, it prints help.
 `ink tui` launches it explicitly.
 
+Open an existing directory of Markdown — an Obsidian vault, a study folder —
+instead of `~/.ink/notes`:
+
+```bash
+ink "Study Vault"                     # a vault name found under ~/Documents, ~/Projects, …
+ink ~/Projects/"Study Vault"          # or any directory
+ink "Study Vault/Home.md"             # or a note inside the vault
+ink open "Study Vault"                # same, spelled out
+ink open                              # no target: open Ink's own notes TUI
+```
+
 ## Notes
 
 ```bash
@@ -108,6 +121,7 @@ ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed
 ink note replay "Meeting Notes"  # watch how the note was written
 ink explore "Meeting Notes"      # walk notes linked by [[wikilinks]]
+ink open "Study Vault"           # open a directory or vault in the TUI
 ```
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
@@ -220,8 +234,9 @@ terminal and refuses to start when piped.
 ## Explore
 
 ```bash
-ink explore "Meeting Notes"     # start from one note
-ink explore                     # start from the newest note
+ink explore "Meeting Notes"           # start from one note
+ink explore                           # start from the newest note
+ink explore --dir ~/vault "Home"      # explore a directory of Markdown
 ```
 
 Explore is Shard's room-by-room reader opened over your existing Ink notes.
@@ -264,6 +279,41 @@ and live step/visited/Soul state, and the keycap bar shows
 `ink explore` needs an interactive terminal. It exits 1 when the named note or
 the notes directory is missing.
 
+## Vaults
+
+`ink <dir>` and `ink <vault name>` open an existing directory of Markdown in
+the TUI instead of `~/.ink/notes`. Nothing is converted, moved or given
+frontmatter: Ink reads the files where they are, and only writes when you edit
+and save a note.
+
+```bash
+ink "Study Vault"           # bare name: looked up in the current directory, ~,
+                            # and depth two under ~/Documents, ~/Projects,
+                            # ~/Desktop, ~/Notes and ~/vaults
+ink ~/Projects/My\ Book     # an explicit path is taken exactly as given
+ink "Study Vault/Home.md"   # a note named inside the vault, rooted at the vault
+```
+
+A name only counts as a vault when it holds at least one Markdown note, so an
+empty folder of the same name does not win or make the name ambiguous. Two
+vaults with notes and the same name are reported with both paths and an error
+instead of a guess.
+
+- Notes are read recursively. Dot-directories (`.obsidian/`, `.git/`,
+  `.trash/`) and dot-files are skipped, and a `.story` recording is not a
+  note.
+- Wikilinks resolve by stem, case-insensitively, exactly as in Ink's own
+  notes. If two folders hold the same stem, the shallower file wins.
+- A root-level `Home.md` opens first; otherwise the most recently modified
+  note does. The sidebar lists notes alphabetically by path and shows each
+  note's folder in place of the timestamp.
+- `Ctrl+G` explores links across the whole vault from the current note, and
+  `ink explore --dir PATH` does the same from the shell.
+- `Ctrl+N` keeps the title as the filename (`Design Storm.md`) at the vault
+  root, and opens an existing file of that name instead of overwriting it.
+- Typing and saving still writes the note's `.story` sidecar beside it, which
+  keeps Replay working; Obsidian does not show `.story` files in its list.
+
 ## Storage
 
 Everything is plain files, safe to read, grep, sync, or delete:
@@ -276,6 +326,8 @@ Everything is plain files, safe to read, grep, sync, or delete:
 
 Notes and recordings are written through a temporary file beside the target
 and then replaced, so an interrupted save leaves the previous version intact.
+A vault is not copied into `~/.ink`: its Markdown is edited in place, with the
+same temporary-file replacement.
 
 `note new` and `note edit` use `$VISUAL`, then `$EDITOR`; if neither is set,
 Ink looks for `nvim`, `vim`, `nano` or `vi`, and falls back to its own TUI
@@ -295,10 +347,11 @@ ruff check src tests
 ## Exit codes
 
 - `0` — success
-- `1` — missing note or recording, a failed editor or optional tool,
-  unreadable data, or a command that needs an interactive terminal
-  (`tui`, `explore`, `note replay`, `note new`, `note edit`, `note select`,
-  or `note delete` without `--yes`)
+- `1` — missing note or recording, an unknown directory or vault name, a failed
+  editor or optional tool, unreadable data, or a command that needs an
+  interactive terminal (`tui`, `open`, `ink <target>`, `explore`,
+  `note replay`, `note new`, `note edit`, `note select`, or `note delete`
+  without `--yes`)
 - `2` — malformed command line, or a log entry over 4096 characters
 
 ## License

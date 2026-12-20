@@ -600,3 +600,48 @@ def test_soul_inline_tags_render_as_prose_without_error() -> None:
             assert "Block line." in widget_text(body)
 
     asyncio.run(scenario())
+
+
+def test_map_scrolls_left_right_as_well_as_up_down() -> None:
+    explore = build_explore_graph(
+        {
+            "hub": "[[up]] [[right]] [[down]] [[left]]",
+            "up": "north",
+            "right": "east",
+            "down": "south",
+            "left": "west",
+        },
+        "hub",
+    )
+
+    async def scenario() -> None:
+        app = ExploreApp(explore, "hub", soul=False)
+        async with app.run_test(size=(40, 14)) as pilot:
+            await pilot.pause(0.2)
+            await pilot.press("tab")
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ExploreMapScreen)
+
+            scroll = screen.query_one("#explore-map-scroll")
+            canvas = screen.query_one("#explore-map-canvas", Static)
+            lines = canvas.content.plain.splitlines()
+            # The canvas stays on one row per map line instead of wrapping.
+            assert max(len(line) for line in lines) == 54
+            assert scroll.max_scroll_x > 0
+            assert scroll.max_scroll_y > 0
+
+            await pilot.press("right")
+            await pilot.pause(0.05)
+            assert scroll.scroll_x == 1
+            await pilot.press("down")
+            await pilot.pause(0.05)
+            assert scroll.scroll_y == 1
+            await pilot.press("left")
+            await pilot.pause(0.05)
+            assert scroll.scroll_x == 0
+            await pilot.press("up")
+            await pilot.pause(0.05)
+            assert scroll.scroll_y == 0
+
+    asyncio.run(scenario())
