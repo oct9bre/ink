@@ -21,6 +21,72 @@ def slugify(text: str) -> str:
     return ascii_text.strip("-")
 
 
+MAX_LOG_LENGTH = 4096
+
+
+def escape_log_content(content: str) -> str:
+    """Keep one log entry on one physical line without losing newlines."""
+    return (
+        content.replace("\\", "\\\\")
+        .replace("\r", "\\r")
+        .replace("\n", "\\n")
+    )
+
+
+def unescape_log_content(content: str) -> str:
+    """Undo :func:`escape_log_content`; unknown escapes stay literal."""
+    result: list[str] = []
+    index = 0
+    while index < len(content):
+        char = content[index]
+        if char == "\\" and index + 1 < len(content):
+            nxt = content[index + 1]
+            if nxt == "n":
+                result.append("\n")
+                index += 2
+                continue
+            if nxt == "r":
+                result.append("\r")
+                index += 2
+                continue
+            if nxt == "\\":
+                result.append("\\")
+                index += 2
+                continue
+        result.append(char)
+        index += 1
+    return "".join(result)
+
+
+def decode_log_line(line: str) -> str:
+    """Decode a stored timestamped log line for display/search."""
+    prefix, sep, content = line.partition(" | ")
+    if not sep:
+        return line
+    return f"{prefix}{sep}{unescape_log_content(content)}"
+
+
+def safe_terminal_text(text: str) -> str:
+    """Make stored text safe to write to a terminal.
+
+    Tabs and printable Unicode pass through; newlines and other control
+    characters (including ANSI ESC) are shown as backslash escapes so one
+    entry stays on one line and cannot drive the terminal.
+    """
+    escaped: list[str] = []
+    for char in text:
+        code = ord(char)
+        if char == "\t" or (code >= 0x20 and not 0x7F <= code <= 0x9F):
+            escaped.append(char)
+        elif char == "\n":
+            escaped.append("\\n")
+        elif char == "\r":
+            escaped.append("\\r")
+        else:
+            escaped.append(f"\\x{ord(char):02x}")
+    return "".join(escaped)
+
+
 def log_parser(content: str, when: datetime) -> str:
     """Format one log line. The date prefix keeps logs sortable and greppable."""
-    return f"{when:%Y-%m-%d %H:%M} | {content}"
+    return f"{when:%Y-%m-%d %H:%M} | {escape_log_content(content)}"

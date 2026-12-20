@@ -27,4 +27,7 @@ def glow_file(title: str) -> None:
         display_error(f"Note '{title}' not found.")
         raise typer.Exit(code=1)
 
-    subprocess.run(["glow", str(storage.filepath)], check=False)
+    result = subprocess.run(["glow", str(storage.filepath)], check=False)
+    if result.returncode != 0:
+        display_error(f"glow exited with status {result.returncode}.")
+        raise typer.Exit(code=1)

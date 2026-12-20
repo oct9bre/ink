@@ -14,6 +14,8 @@ $ ink log today
 2026-12-19 18:34 | the lamp answered
 ```
 
+`ink --version` prints the installed version.
+
 ## Install
 
 Requires Python 3.10+.
@@ -35,14 +37,16 @@ ink note new "Meeting Notes"     # create and open in $EDITOR
 ink note edit "Meeting Notes"    # open an existing note
 ink note read "Meeting Notes"    # render it in the terminal
 ink note list                    # every note, as a table
-ink note delete "Meeting Notes"
+ink note delete "Meeting Notes"  # asks first; --yes/--no prompt bypass
 ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed
 ink note replay "Meeting Notes"  # watch how the note was written
 ```
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
-folded, so `Café Résumé` → `cafe-resume.md`.
+folded, so `Café Résumé` → `cafe-resume.md`. `note new` and `note edit` need an
+interactive terminal; `note delete` refuses to run non-interactively unless
+given `--yes`.
 
 ## Logs
 
@@ -58,6 +62,12 @@ Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 ```text
 2026-12-19 18:34 | the lamp answered
 ```
+
+Newlines and backslashes in a log entry are escaped in storage so one entry
+is always one physical line. Entries are capped at 4096 characters. When
+listed, Rich markup is shown literally, tabs are preserved, and control
+characters such as ANSI escapes are displayed as `\x1b`-style text instead of
+being sent to the terminal.
 
 ## TUI
 
@@ -126,7 +136,8 @@ Everything is plain files, safe to read, grep, sync, or delete:
 
 `$EDITOR` decides what `note new` and `note edit` launch (default `nvim`).
 `glow` and `fzf` are optional; Ink says so and exits non-zero when they are
-missing.
+missing or fail. Unreadable files, invalid UTF-8 and paths that are not
+regular files produce an error instead of a traceback.
 
 ## Development
 
@@ -139,9 +150,11 @@ ruff check src tests
 ## Exit codes
 
 - `0` — success
-- `1` — missing note or recording, missing optional tool, or a non-interactive
-  `tui` / `note replay`
-- `2` — malformed command line
+- `1` — missing note or recording, missing or failed editor/optional tool,
+  unreadable data, or a command that needs an interactive terminal
+  (`tui`, `note replay`, `note new`, `note edit`, `note select`, or `note
+  delete` without `--yes`)
+- `2` — malformed command line, or a log entry over 4096 characters
 
 ## License
 

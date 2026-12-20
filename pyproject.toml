@@ -32,7 +32,7 @@ dev = [
 ]
 
 [project.scripts]
-ink = "ink.cli:app"
+ink = "ink.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -19,4 +19,5 @@ def edit_file(name: str) -> None:
         display_error(f"{name} does not exist!")
         raise typer.Exit(code=1)
 
-    launch_editor(storage.filepath)
+    if not launch_editor(storage.filepath):
+        raise typer.Exit(code=1)

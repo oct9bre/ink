@@ -3,19 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from rich.text import Text
 
+from ..core.version import ink_version
 from .theme import DIM, KEY
 
-
-def ink_version() -> str:
-    try:
-        return version("ink-cli")
-    except PackageNotFoundError:
-        return "dev"
+__all__ = ["display_path", "hint_bar", "ink_version"]
 
 
 def display_path(path: Path) -> str:

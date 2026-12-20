@@ -7,10 +7,13 @@ callback argument would swallow the subcommand names.
 
 from __future__ import annotations
 
+import os
 import sys
 from typing import Annotated
 
 import typer
+
+from .core.version import ink_version
 
 app = typer.Typer(
     name="ink",
@@ -24,6 +27,27 @@ note_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(note_app, name="note")
+
+
+@app.callback()
+def root(
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            callback=lambda value: _show_version(value),
+            is_eager=True,
+            help="Show the version and exit.",
+        ),
+    ] = False,
+) -> None:
+    """Ink CLI: a quiet place for notes and logs in the terminal."""
+
+
+def _show_version(value: bool) -> None:
+    if value:
+        typer.echo(f"ink {ink_version()}")
+        raise typer.Exit()
 
 
 # --- note commands ---
@@ -46,11 +70,19 @@ def note_edit(title: str = typer.Argument(..., help="Title of the note to edit."
 
 
 @note_app.command("delete")
-def note_delete(title: str = typer.Argument(..., help="Title of the note to delete.")):
+def note_delete(
+    title: str = typer.Argument(..., help="Title of the note to delete."),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Delete without asking for confirmation.",
+    ),
+):
     """Delete a note."""
     from .note.commands.delete import delete_file
 
-    delete_file(title)
+    delete_file(title, yes=yes)
 
 
 @note_app.command("read")
@@ -150,3 +182,22 @@ def tui():
     from .tui.app import InkTUI
 
     InkTUI().run()
+
+
+def _silence_broken_pipe() -> None:
+    try:
+        sys.stdout.flush()
+    except (BrokenPipeError, OSError):
+        pass
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, sys.stdout.fileno())
+    os.close(devnull)
+
+
+def main() -> None:
+    """Console-script entry point that leaves quietly when stdout closes."""
+    try:
+        app()
+    except BrokenPipeError:
+        _silence_broken_pipe()
+        raise SystemExit(0) from None

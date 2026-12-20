@@ -19,5 +19,8 @@ def read_file(title: str) -> None:
     except FileNotFoundError:
         display_error(f"Note '{title}' not found.")
         raise typer.Exit(code=1) from None
+    except (OSError, UnicodeError) as exc:
+        display_error(f"Could not read note '{storage.filepath}': {exc}")
+        raise typer.Exit(code=1) from None
 
     display_note_content(storage.filepath.name, content)

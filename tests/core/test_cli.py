@@ -17,6 +17,7 @@ def no_editor(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         return True
 
     monkeypatch.setattr("ink.note.commands.new.launch_editor", fake_launch)
+    monkeypatch.setattr("ink.note.commands.new.editor_command", lambda: "true")
     return opened
 
 
@@ -49,6 +50,19 @@ def test_note_new_says_so_when_the_note_exists(
 
     assert result.exit_code == 0
     assert "already exists" in result.output
+
+
+def test_note_new_without_a_terminal_exits_nonzero(
+    invoke: Callable[..., Result], ink_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EDITOR", "true")
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+
+    result = invoke("note", "new", "No Terminal")
+
+    assert result.exit_code == 1
+    assert "interactive terminal" in result.output
+    assert not (ink_home / ".ink" / "notes" / "no-terminal.md").exists()
 
 
 def test_note_list_shows_created_notes(
@@ -89,13 +103,26 @@ def test_note_read_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> 
     assert "not found" in result.output
 
 
-def test_note_delete_removes_the_file(
+def test_note_delete_refuses_non_interactively_without_yes(
     invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
 ) -> None:
     invoke("note", "new", "Temporary")
     note_path = ink_home / ".ink" / "notes" / "temporary.md"
 
     result = invoke("note", "delete", "Temporary")
+
+    assert result.exit_code == 1
+    assert note_path.exists()
+    assert "--yes" in result.output
+
+
+def test_note_delete_removes_the_file_with_yes(
+    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+) -> None:
+    invoke("note", "new", "Temporary")
+    note_path = ink_home / ".ink" / "notes" / "temporary.md"
+
+    result = invoke("note", "delete", "--yes", "Temporary")
 
     assert result.exit_code == 0
     assert not note_path.exists()
@@ -227,3 +254,137 @@ def test_note_replay_refuses_a_non_interactive_terminal(
 
     assert result.exit_code == 1
     assert "interactive terminal" in result.output
+
+
+def test_top_level_version_option(invoke: Callable[..., Result]) -> None:
+    result = invoke("--version")
+
+    assert result.exit_code == 0
+    assert result.output.startswith("ink ")
+
+
+def test_note_read_invalid_encoding_exits_cleanly(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    (notes / "bad.md").write_bytes(b"\xff\xfe not utf8")
+
+    result = invoke("note", "read", "Bad")
+
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Could not read note" in result.output
+
+
+def test_note_read_directory_path_exits_cleanly(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    (notes / "dir.md").mkdir(parents=True)
+
+    result = invoke("note", "read", "Dir")
+
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Could not read note" in result.output
+
+
+def test_note_delete_directory_path_exits_cleanly(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    (notes / "dir.md").mkdir(parents=True)
+
+    result = invoke("note", "delete", "--yes", "Dir")
+
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Could not delete note" in result.output
+
+
+def test_log_invalid_encoding_exits_cleanly(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    logs = ink_home / ".ink" / "logs"
+    logs.mkdir(parents=True)
+    (logs / "logging.txt").write_bytes(b"\xff\xfe bad")
+
+    result = invoke("log", "list")
+
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Could not read log" in result.output
+
+
+def test_log_directory_path_exits_cleanly(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    logs = ink_home / ".ink" / "logs"
+    (logs / "logging.txt").mkdir(parents=True)
+
+    result = invoke("log", "list")
+
+    assert result.exit_code == 1
+    assert "Traceback" not in result.output
+    assert "Could not read log" in result.output
+
+
+def test_log_keeps_entries_one_physical_line(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    result = invoke("log", "line one\nline two")
+
+    log_file = ink_home / ".ink" / "logs" / "logging.txt"
+    assert result.exit_code == 0
+    assert len(log_file.read_text(encoding="utf-8").splitlines()) == 1
+    listed = invoke("log", "list")
+    assert listed.exit_code == 0
+    assert len(listed.output.splitlines()) == 1
+    assert "line two" in listed.output
+
+
+def test_log_list_preserves_literal_markup_and_tabs(
+    invoke: Callable[..., Result],
+) -> None:
+    text = "tabs\there [bold red]markup[/bold red]"
+    invoke("log", text)
+
+    result = invoke("log", "list")
+
+    assert result.exit_code == 0
+    assert "\t" in result.output
+    assert "[bold red]markup[/bold red]" in result.output
+
+
+def test_log_list_does_not_pass_ansi_escapes_through(
+    invoke: Callable[..., Result],
+) -> None:
+    invoke("log", "ansi \x1b[31mred\x1b[0m")
+
+    result = invoke("log", "list")
+
+    assert result.exit_code == 0
+    assert "\x1b[" not in result.output
+    assert "\\x1b[31mred\\x1b[0m" in result.output
+
+
+def test_log_rejects_an_over_long_entry(
+    invoke: Callable[..., Result], ink_home: Path
+) -> None:
+    result = invoke("log", "x" * 4097)
+
+    assert result.exit_code == 2
+    assert "too long" in result.output
+    assert not (ink_home / ".ink" / "logs" / "logging.txt").exists()
+
+
+def test_note_select_without_fzf_exits_nonzero(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.note.commands.select.shutil.which", lambda _: None)
+
+    result = invoke("note", "select")
+
+    assert result.exit_code == 1
+    assert "not installed" in result.output

@@ -20,6 +20,17 @@
   `App.release_mouse()`; the sidebar divider is now a self-contained drag
   handle using the widget-level `capture_mouse()`/`release_mouse()` pair.
 - `note list` only lists `*.md` files, sorted.
+- CLI audit fixes: unreadable files, invalid UTF-8 and directory paths where
+  files are expected now print a clear error and exit 1 instead of a
+  traceback; `ink --version` works; editor/optional-tool failures exit
+  non-zero; broken pipes end quietly with status 0; log entries stay one
+  physical line (newlines/backslashes escaped) and are capped at 4096
+  characters; terminal display preserves literal markup and tabs while
+  escaping control characters such as ANSI ESC.
+- `ink note delete` asks before deleting and refuses non-interactively unless
+  given `--yes`; `ink note new`/`edit` refuse non-interactive editors instead
+  of hanging, and `note select` exits 1 when `fzf` is missing or there is no
+  terminal.
 
 ### Changed
 
@@ -70,6 +81,8 @@
   `<slug>.story` sidecar; `Ctrl+R` (or `ink note replay TITLE`) plays them
   back, with pause and seek. External edits reset the recording instead of
   replaying a history that no longer matches the note.
+- `ink --version`.
+- `ink note delete --yes` for non-interactive deletion.
 - `ink log list` and `ink log search QUERY`.
 - `ink note replay TITLE`.
 - `python -m ink` entry point.

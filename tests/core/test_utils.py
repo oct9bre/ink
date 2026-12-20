@@ -2,7 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from ink.core.utils import log_parser, slugify
+from ink.core.utils import (
+    decode_log_line,
+    escape_log_content,
+    log_parser,
+    safe_terminal_text,
+    slugify,
+    unescape_log_content,
+)
 
 
 class TestSlugify:
@@ -33,3 +40,24 @@ class TestLogParser:
         when = datetime(2026, 7, 19, 13, 49)
 
         assert log_parser("Today was good", when) == "2026-07-19 13:49 | Today was good"
+
+
+class TestLogFidelity:
+    def test_newlines_and_backslashes_round_trip(self) -> None:
+        text = "first\\nsecond\nthird\r\nfourth\\"
+
+        escaped = escape_log_content(text)
+
+        assert "\n" not in escaped.replace("\\n", "")
+        assert unescape_log_content(escaped) == text
+
+    def test_stored_line_decodes_content(self) -> None:
+        line = log_parser("one\ntwo", datetime(2026, 7, 19, 13, 49))
+
+        assert "\n" not in line
+        assert decode_log_line(line) == "2026-07-19 13:49 | one\ntwo"
+
+    def test_safe_terminal_text_keeps_tabs_and_escapes_controls(self) -> None:
+        assert safe_terminal_text("a\tb") == "a\tb"
+        assert safe_terminal_text("a\x1b[31mb") == "a\\x1b[31mb"
+        assert safe_terminal_text("a\nb") == "a\\nb"
