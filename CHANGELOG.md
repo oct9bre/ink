@@ -15,6 +15,10 @@
   instead of printing and returning success.
 - `ink tui` refuses a non-interactive terminal instead of failing inside
   Textual.
+- `ink tui` no longer crashes on mouse release (`AttributeError: 'InkTUI'
+  object has no attribute 'release_mouse'`). Textual 8 dropped
+  `App.release_mouse()`; the sidebar divider is now a self-contained drag
+  handle using the widget-level `capture_mouse()`/`release_mouse()` pair.
 - `note list` only lists `*.md` files, sorted.
 
 ### Changed
@@ -40,7 +44,7 @@
 - `ink note replay TITLE`.
 - `python -m ink` entry point.
 - Real tests for config, storage, models, utils, rendering, editor, the
-  recording bridge, the TUI and the CLI (63 tests).
+  recording bridge, the TUI and the CLI (64 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

@@ -84,10 +84,35 @@ class NewNoteScreen(ModalScreen[str | None]):
 
 
 class SidebarHandle(Widget):
-    """A handle to resize the sidebar."""
+    """A draggable divider that sets the sidebar width.
+
+    The handle captures the mouse for the duration of the drag so a pointer
+    that wanders past the 1-column divider keeps resizing instead of jumping.
+    ``Widget.capture_mouse()``/``release_mouse()`` are the Textual 8 API;
+    ``App`` only has ``capture_mouse(widget)`` and no ``release_mouse``.
+    """
 
     def render(self) -> str:
         return "│"
+
+    def on_mouse_down(self, event: MouseDown) -> None:
+        if event.button != 1:
+            return
+        event.stop()
+        self.capture_mouse()
+
+    def on_mouse_move(self, event: MouseMove) -> None:
+        if self.app.mouse_captured is not self or event.screen_x is None:
+            return
+        sidebar = self.app.query_one("#sidebar")
+        width = round(event.screen_x) - sidebar.region.x
+        sidebar.styles.width = max(10, min(80, width))
+
+    def on_mouse_up(self, event: MouseUp) -> None:
+        if self.app.mouse_captured is not self:
+            return
+        event.stop()
+        self.release_mouse()
 
 
 class InkTUI(App):
@@ -108,7 +133,6 @@ class InkTUI(App):
 
     def __init__(self) -> None:
         super().__init__()
-        self.resizing = False
         self.notes: list[Path] = []
         self.session: Session | None = None
         self.current_path: Path | None = None
@@ -159,23 +183,6 @@ class InkTUI(App):
         else:
             editor.disabled = True
             self._update_status()
-
-    # --- resizing -------------------------------------------------------
-
-    def on_mouse_down(self, event: MouseDown) -> None:
-        if isinstance(event.widget, SidebarHandle):
-            self.resizing = True
-            self.capture_mouse()
-
-    def on_mouse_up(self, event: MouseUp) -> None:
-        self.resizing = False
-        self.release_mouse()
-
-    def on_mouse_move(self, event: MouseMove) -> None:
-        if self.resizing:
-            new_width = max(10, min(80, event.x))
-            sidebar = self.query_one("#sidebar")
-            sidebar.styles.width = new_width
 
     # --- notes ----------------------------------------------------------
 

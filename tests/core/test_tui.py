@@ -4,9 +4,10 @@ import asyncio
 from pathlib import Path
 
 from recho import ActionType, EchoEvent, Story, StoryHeader, StoryStorage
+from textual.events import MouseMove
 from textual.widgets import ListView, TextArea
 
-from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen
+from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen, SidebarHandle
 from ink.tui.replay import ReplayScreen
 
 
@@ -147,6 +148,38 @@ def test_unsaved_work_is_saved_when_the_app_closes(ink_home: Path) -> None:
 
     assert note.read_text(encoding="utf-8") == "Start!"
     assert StoryStorage.load(note.with_suffix(".story")).final_text == "Start!"
+
+
+def test_mouse_release_does_not_crash_and_handle_resizes_sidebar(
+    ink_home: Path,
+) -> None:
+    write_note(ink_home, "drag.md", "text")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            sidebar = app.query_one("#sidebar")
+            assert sidebar.outer_size.width == 28
+
+            # A plain click used to raise AttributeError in App.on_mouse_up,
+            # because Textual 8 has no App.release_mouse().
+            assert await pilot.click("#editor")
+
+            handle = app.query_one(SidebarHandle)
+            assert await pilot.mouse_down(handle)
+            assert app.mouse_captured is handle
+
+            # Dragging away from the 1-column handle must keep resizing it.
+            await pilot._post_mouse_events([MouseMove], offset=(40, 3))
+            await pilot.pause()
+            assert sidebar.outer_size.width == 40
+
+            assert await pilot.mouse_up(handle)
+            assert app.mouse_captured is None
+            assert sidebar.outer_size.width == 40
+
+    asyncio.run(scenario())
 
 
 def test_replay_pauses_resumes_seeks_and_finishes(ink_home: Path) -> None:
