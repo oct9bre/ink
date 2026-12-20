@@ -2,6 +2,10 @@
 
 > A quiet place for notes and logs in the terminal.
 
+Ink is not only a place to store notes.
+
+It is a place to preserve the process of thinking.
+
 Ink keeps Markdown notes and one-line logs under `~/.ink`, and gets out of the
 way while you write them.
 
