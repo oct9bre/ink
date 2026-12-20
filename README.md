@@ -26,6 +26,8 @@ $ ink log today
 
 ![Ink TUI](docs/screenshots/tui.png)
 
+![Ink footer](docs/screenshots/footer.png)
+
 ![Ink scrollbar](docs/screenshots/scrollbar.png)
 
 ![Ink Explore](docs/screenshots/explore.png)
@@ -165,8 +167,14 @@ deep-navy background:
   heading outline. Hidden below 110 columns.
 
 The top bar shows the pencil mark, version, notes directory and whether the
-current note is saved or edited; the footer lists shortcuts in quiet, plain
-text rather than bright badges. Switching notes or quitting saves unsaved
+current note is saved or edited. Above the keycaps, a thin status line shows
+the note path, `UTF-8`, `Markdown` and the saved/edited state with clock time
+on the left, and live `Ln`/`Col`, cursor percentage and `[Esc] menu` on the
+right. The keycap bar below has a blue `NORMAL` badge, the note's position and
+word count (`1/3: welcome.md  219 words`) and dark bordered keycap pills for
+the real shortcuts (`^N New`, `^F Find`, `^S Save`, `^T Preview`, `^R Replay`,
+`^G Explore`, `^P Cmds`, `^B Sidebar`, `^Q Quit`); lower-priority keycaps drop
+cleanly when the terminal narrows. Switching notes or quitting saves unsaved
 changes. If a note was edited outside Ink and no longer matches its
 recording, the next session starts a fresh recording from the current text
 rather than replaying something that never happened.
@@ -175,6 +183,7 @@ rather than replaying something that never happened.
 | --- | --- |
 | `Ctrl+N` | New note (title prompt) |
 | `Ctrl+F` | Focus the note search; `Esc` clears, then returns to the editor |
+| `Esc` | Open the command palette (outside search) |
 | `Ctrl+S` | Save the note and its `.story` sidecar |
 | `Ctrl+R` | Replay how the current note was written |
 | `Ctrl+T` | Toggle the rendered Markdown preview |

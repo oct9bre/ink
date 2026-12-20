@@ -24,6 +24,15 @@
 
 ### Added
 
+- Ink's editor footer is two quiet rows instead of one cramped hint line: a
+  thin status line (`~/.ink/notes/welcome.md • UTF-8 • Markdown • saved 05:32pm`
+  on the left, `Ln 12, Col 1  (21%)  [Esc] menu` on the right) above a keycap
+  bar with a blue `NORMAL` badge, `1/3: welcome.md  219 words`, and dark
+  bordered keycap pills for the real shortcuts (`^N New` … `^Q Quit`).
+  Cursor line/column/percentage and saved/edited state update live; secondary
+  keycaps drop cleanly as the terminal narrows; `Esc` outside search opens the
+  command palette. Screenshots: `docs/screenshots/tui.png` and
+  `docs/screenshots/footer.png`.
 - Ink's TUI scrollbars are a one-cell hairline instead of Textual's block
   scrollbar: a faint continuous track with a `┃` thumb (hover lighter, drag
   blue), transparent background and the usual palette accents across the
@@ -106,8 +115,7 @@
   a finished replay.
 - Muted, card-styled TUI: the three panes are inset rounded cards on a deep
   navy background with thin low-contrast borders. The top bar is a calm
-  pencil/version/path/status line and the footer is plain muted key hints
-  instead of bright badges.
+  pencil/version/path/status line.
 - Sidebar refinements: `▤ NOTES` and `◈ TAGS` headings, per-note file markers,
   tinted dark `#tag` chips with bright text, a bordered search field and a
   separate boxed tag card; the resizable divider remains.

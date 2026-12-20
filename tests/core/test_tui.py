@@ -353,8 +353,9 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             assert editor.theme == "ink"
             assert "hydro.md" in widget_text(app.query_one("#note-title", Label))
             assert app.query_one("#note-title", Label).size.height == 1
-            assert app.query_one("#bottombar", Static).size.height == 1
-            assert "[^Q] Quit" in widget_text(app.query_one("#bottombar", Static))
+            keybar = app.query_one("#keybar", Static)
+            assert keybar.size.height == 1
+            assert "^Q Quit" in widget_text(keybar)
 
             right = widget_text(app.query_one("#right-content", Static))
             assert "QUICK METADATA" in right
@@ -400,23 +401,23 @@ def test_preview_toggles_between_editor_and_markdown(ink_home: Path) -> None:
             await pilot.pause()
             editor = app.query_one("#editor", TextArea)
             preview = app.query_one("#preview", Markdown)
-            footer = app.query_one("#bottombar", Static)
+            footer = app.query_one("#keybar", Static)
 
             assert editor.display and not preview.display
-            assert "[^T] Preview" in widget_text(footer)
+            assert "^T Preview" in widget_text(footer)
 
             await pilot.press("ctrl+t")
             await pilot.pause(0.2)
             assert app._previewing
             assert not editor.display and preview.display
             assert preview._markdown == note.read_text(encoding="utf-8")
-            assert "[^T] Edit" in widget_text(footer)
+            assert "^T Edit" in widget_text(footer)
 
             await pilot.press("ctrl+t")
             await pilot.pause(0.2)
             assert not app._previewing
             assert editor.display and not preview.display
-            assert "[^T] Preview" in widget_text(footer)
+            assert "^T Preview" in widget_text(footer)
 
             await pilot.press("x")
             await pilot.pause()

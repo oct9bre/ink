@@ -17,7 +17,7 @@ from rich.text import Text
 from textual.app import App, ComposeResult
 from textual.containers import Container, Horizontal, Vertical
 from textual.events import MouseDown, MouseMove, MouseUp, Resize
-from textual.screen import ModalScreen
+from textual.screen import ModalScreen, Screen
 from textual.widget import Widget
 from textual.widgets import Input, Label, ListItem, ListView, Markdown, Static, TextArea
 from textual.widgets.text_area import TextAreaTheme
@@ -25,11 +25,17 @@ from textual.widgets.text_area import TextAreaTheme
 from ..core.config import Config
 from ..core.models import Note
 from ..core.storage import Storage
-from .chrome import display_path, hint_bar, ink_version
+from .chrome import (
+    display_path,
+    ink_version,
+    keycap_bar,
+    keycap_bar_width,
+)
 from .context import (
     extract_headings,
     extract_links,
     extract_tags,
+    format_clock,
     format_note_date,
     format_note_time,
     word_count,
@@ -46,6 +52,7 @@ from .theme import (
     EDITOR_BG,
     FAINT,
     GREEN,
+    KEY,
     MAGENTA,
     ORANGE,
     SELECTION_BG,
@@ -153,6 +160,31 @@ class SidebarHandle(Widget):
         self.release_mouse()
 
 
+class InkMainScreen(Screen):
+    """The base writing screen.
+
+    Search consumes Escape first (clear, then leave the box); anywhere else
+    Escape opens the command menu. A base-screen handler, not an app-level
+    one, so closing a modal with Escape cannot bubble back into a reopen.
+    """
+
+    def on_key(self, event) -> None:
+        if event.key != "escape":
+            return
+        search = self.query_one("#note-search", Input)
+        if self.focused is search:
+            event.stop()
+            if search.value:
+                search.value = ""
+            elif self.app._previewing:
+                self.query_one("#preview", Markdown).focus()
+            else:
+                self.query_one("#editor", TextArea).focus()
+            return
+        event.stop()
+        self.app.action_show_palette()
+
+
 class InkTUI(App):
     """The Ink writing TUI."""
 
@@ -188,6 +220,9 @@ class InkTUI(App):
         self._note_tags: dict[Path, list[str]] = {}
         self._previewing = False
 
+    def get_default_screen(self) -> Screen:
+        return InkMainScreen(id="_default")
+
     # --- layout ---------------------------------------------------------
 
     def compose(self) -> ComposeResult:
@@ -205,10 +240,7 @@ class InkTUI(App):
                     id="note-search",
                 )
                 yield ListView(
-                    *(
-                        self._note_item(path, datetime.now())
-                        for path in self.notes
-                    ),
+                    *(self._note_item(path, datetime.now()) for path in self.notes),
                     id="note-list",
                 )
                 yield Static(Text(""), id="tag-panel")
@@ -223,7 +255,11 @@ class InkTUI(App):
                 yield Markdown("", id="preview")
             with Vertical(id="right-panel"):
                 yield Static(Text(""), id="right-content")
-        yield Static(self._bottombar_text(), id="bottombar")
+        with Vertical(id="footer"):
+            with Horizontal(id="status-line"):
+                yield Static(Text(""), id="status-left")
+                yield Static(Text(""), id="status-right")
+            yield Static(Text(""), id="keybar")
 
     def on_mount(self) -> None:
         editor = self.query_one("#editor", TextArea)
@@ -248,9 +284,7 @@ class InkTUI(App):
             self.load_note(target)
         else:
             editor.disabled = True
-        self.visible_notes = [
-            path for path in self.notes if self._matches(path)
-        ]
+        self.visible_notes = [path for path in self.notes if self._matches(path)]
         self._update_chrome()
         self._update_tag_panel()
         self._update_panel_visibility()
@@ -329,9 +363,7 @@ class InkTUI(App):
     def _rebuild_note_list(self, select_path: Path | None = None) -> None:
         list_view = self.query_one("#note-list", ListView)
         list_view.clear()
-        self.visible_notes = [
-            path for path in self.notes if self._matches(path)
-        ]
+        self.visible_notes = [path for path in self.notes if self._matches(path)]
         now = datetime.now()
         if self.visible_notes:
             list_view.extend(
@@ -354,7 +386,7 @@ class InkTUI(App):
 
     def _update_chrome(self) -> None:
         self.query_one("#topbar", Static).update(self._topbar_text())
-        self.query_one("#bottombar", Static).update(self._bottombar_text())
+        self._update_footer()
         title = Text()
         title.append("▸ ", style=FAINT)
         if self.current_path is None:
@@ -381,20 +413,128 @@ class InkTUI(App):
             bar.append("● saved", style=GREEN)
         return bar
 
-    def _bottombar_text(self) -> Text:
-        return hint_bar(
-            (
-                ("[^N]", "New"),
-                ("[^F]", "Search"),
-                ("[^S]", "Save"),
-                ("[^R]", "Replay"),
-                ("[^T]", "Edit" if self._previewing else "Preview"),
-                ("[^G]", "Explore"),
-                ("[^P]", "Commands"),
-                ("[^B]", "Sidebar"),
-                ("[^Q]", "Quit"),
-            )
-        )
+    def _update_footer(self, width: int | None = None) -> None:
+        self.query_one("#status-left", Static).update(self._status_left_text())
+        self.query_one("#status-right", Static).update(self._status_right_text())
+        self.query_one("#keybar", Static).update(self._keybar_text(width))
+
+    def _update_status_right(self) -> None:
+        self.query_one("#status-right", Static).update(self._status_right_text())
+
+    def _status_left_text(self) -> Text:
+        status = Text()
+        path = self.current_path
+        if path is None:
+            status.append("no note open", style=DIM)
+            return status
+
+        status.append(display_path(path), style=TEXT)
+        for part in ("UTF-8", "Markdown"):
+            status.append(" ")
+            status.append("•", style=FAINT)
+            status.append(" ")
+            status.append(part, style=DIM)
+        status.append(" ")
+        status.append("•", style=FAINT)
+        status.append(" ")
+
+        if self.session is None:
+            status.append("no note", style=DIM)
+        elif self._is_dirty():
+            status.append("edited", style=YELLOW)
+        elif not path.exists():
+            status.append("unsaved", style=YELLOW)
+        else:
+            status.append("saved", style=GREEN)
+            status.append(" ", style="")
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                status.append("just now", style=DIM)
+            else:
+                status.append(format_clock(mtime), style=DIM)
+        return status
+
+    def _status_right_text(self) -> Text:
+        status = Text()
+        line = column = 1
+        percent = 0
+        editor = self.query_one("#editor", TextArea)
+        location = editor.cursor_location
+        line = location[0] + 1
+        column = location[1] + 1
+        document = editor.document
+        text = document.text
+        if text:
+            index = document.get_index_from_location(location)
+            percent = round(index / max(1, len(text) - 1) * 100)
+            percent = max(0, min(100, percent))
+
+        status.append("Ln ", style=DIM)
+        status.append(str(line), style=TEXT)
+        status.append(", ", style=DIM)
+        status.append("Col ", style=DIM)
+        status.append(str(column), style=TEXT)
+        status.append("  ")
+        status.append(f"({percent}%)", style=DIM)
+        status.append("  ")
+        status.append("[Esc]", style=KEY)
+        status.append(" ")
+        status.append("menu", style=DIM)
+        return status
+
+    def _keybar_summary_text(self) -> Text:
+        summary = Text()
+        summary.append(" NORMAL ", style=f"bold {TEXT_BRIGHT} on {SELECTION_BG}")
+        summary.append(" ")
+        path = self.current_path
+        if path is None:
+            summary.append("no note", style=DIM)
+            return summary
+
+        total = len(self.notes)
+        index = self.notes.index(path) + 1 if path in self.notes else 1
+        summary.append(f"{index}/{total}", style=f"bold {BLUE}")
+        summary.append(": ", style=FAINT)
+        summary.append(path.name, style=TEXT)
+        summary.append("  ")
+        text = self.session.recorder.buffer if self.session is not None else ""
+        summary.append(f"{word_count(text)} words", style=DIM)
+        return summary
+
+    def _key_hints(self) -> list[tuple[int, str, str]]:
+        return [
+            (3, "^N", "New"),
+            (3, "^F", "Find"),
+            (3, "^S", "Save"),
+            (3, "^T", "Edit" if self._previewing else "Preview"),
+            (2, "^R", "Replay"),
+            (1, "^G", "Explore"),
+            (3, "^P", "Cmds"),
+            (0, "^B", "Sidebar"),
+            (3, "^Q", "Quit"),
+        ]
+
+    def _fitted_key_hints(self, budget: int) -> list[tuple[str, str]]:
+        hints = self._key_hints()
+        active = list(range(len(hints)))
+        while active:
+            selected = [(hints[i][1], hints[i][2]) for i in active]
+            if keycap_bar_width(selected) <= budget:
+                return selected
+            drop = min(active, key=lambda i: (hints[i][0], i))
+            active.remove(drop)
+        return []
+
+    def _keybar_text(self, width: int | None = None) -> Text:
+        bar = self._keybar_summary_text()
+        total_width = self.size.width if width is None else width
+        budget = total_width - 4 - bar.cell_len - 2
+        hints = self._fitted_key_hints(max(0, budget))
+        if hints:
+            bar.append("  ")
+            bar.append_text(keycap_bar(hints))
+        return bar
 
     def _right_panel_text(self) -> Text:
         content = Text()
@@ -471,9 +611,10 @@ class InkTUI(App):
 
         self.query_one("#tag-panel", Static).update(panel)
 
-    def _update_panel_visibility(self) -> None:
+    def _update_panel_visibility(self, width: int | None = None) -> None:
         panel = self.query_one("#right-panel")
-        panel.display = self.size.width >= 110
+        total_width = self.size.width if width is None else width
+        panel.display = total_width >= 110
 
     def _created_timestamp(self, path: Path, stat) -> float:
         birth = getattr(stat, "st_birthtime", None)
@@ -484,7 +625,8 @@ class InkTUI(App):
         return stat.st_mtime
 
     def on_resize(self, event: Resize) -> None:
-        self._update_panel_visibility()
+        self._update_panel_visibility(event.size.width)
+        self._update_footer(event.size.width)
 
     # --- search ---------------------------------------------------------
 
@@ -511,20 +653,6 @@ class InkTUI(App):
         else:
             self.query_one("#editor", TextArea).focus()
 
-    def on_key(self, event) -> None:
-        if event.key != "escape":
-            return
-        search = self.query_one("#note-search", Input)
-        if self.focused is not search:
-            return
-        event.stop()
-        if search.value:
-            search.value = ""
-        elif self._previewing:
-            self.query_one("#preview", Markdown).focus()
-        else:
-            self.query_one("#editor", TextArea).focus()
-
     # --- notes ----------------------------------------------------------
 
     def load_note(self, path: Path) -> None:
@@ -533,9 +661,7 @@ class InkTUI(App):
 
         self.session = open_session(path)
         self.current_path = path
-        self._saved_text = (
-            path.read_text(encoding="utf-8") if path.exists() else ""
-        )
+        self._saved_text = path.read_text(encoding="utf-8") if path.exists() else ""
         self._saved_events = len(self.session.recorder.events)
         self._cache_note(path, self.session.recorder.buffer)
 
@@ -601,6 +727,10 @@ class InkTUI(App):
             self._refresh_preview()
         self._update_chrome()
         self._update_tag_panel()
+
+    def on_text_area_selection_changed(self, event: TextArea.SelectionChanged) -> None:
+        if event.text_area.id == "editor":
+            self._update_status_right()
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         event.stop()
@@ -687,7 +817,9 @@ class InkTUI(App):
         self._update_chrome()
         story = self.session.story
         if story is None or not story.events:
-            self.notify("Nothing recorded yet — start typing first.", severity="warning")
+            self.notify(
+                "Nothing recorded yet — start typing first.", severity="warning"
+            )
             return
 
         from .replay import ReplayScreen
@@ -706,9 +838,7 @@ class InkTUI(App):
         from .explore_graph import load_explore_graph
 
         try:
-            explore = load_explore_graph(
-                Config("notes").path, self.current_path.stem
-            )
+            explore = load_explore_graph(Config("notes").path, self.current_path.stem)
         except (KeyError, ValueError) as exc:
             self.notify(f"Could not explore links: {exc}", severity="warning")
             return

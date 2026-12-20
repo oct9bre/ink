@@ -96,6 +96,11 @@ def word_count(text: str) -> int:
     return len(text.split())
 
 
+def format_clock(timestamp: float) -> str:
+    """Local file clock time, e.g. ``05:01pm`` for the status line."""
+    return datetime.fromtimestamp(timestamp).strftime("%I:%M%p").lower()
+
+
 def format_note_time(timestamp: float, now: datetime | None = None) -> str:
     """A short, human timestamp: ``11:42am`` today, then ``3d ago``/``2w ago``."""
     moment = datetime.fromtimestamp(timestamp)
