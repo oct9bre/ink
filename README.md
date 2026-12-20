@@ -149,8 +149,9 @@ deep-navy background:
 - **Sidebar** — `▤ NOTES` heading, a bordered search box (`Ctrl+F`) that
   filters by title, content and tags, and notes newest first with a file
   marker, their time and tinted `#tag` chips. A separate `◈ TAGS` card sits at
-  the bottom. Tags are `#hashtags` in note text; headings and code are
-  ignored. Drag the divider to resize the sidebar.
+  the bottom. Tags are `#hashtags` in note text; headings, code and Soul
+  directive options/colour values are ignored. Drag the divider to resize
+  the sidebar.
 - **Editor** — the `MarkdownTextArea`, with the note's filename above it.
   Markdown headings, `#tags`, `[[wikilinks]]`, links, task markers, inline
   code and emphasis are colour-highlighted through a custom `TextAreaTheme`;
@@ -159,7 +160,10 @@ deep-navy background:
   hairline bar: a faint track and a quiet thumb that brightens on hover and
   drag instead of Textual's generic block scrollbar.
   `Ctrl+T` switches to a rendered Markdown preview and back (the footer hint
-  becomes `Edit`). Every edit is recorded through the `recho-cli` engine as
+  becomes `Edit`). Rendered previews hide Soul's `::: fade ...` fences and
+  `[fade:...]...[/fade]` inline tags, showing their prose without the markup
+  or colour options; the editor and Replay source still show the raw note.
+  Every edit is recorded through the `recho-cli` engine as
   an event with its position and timing, stored beside the note as
   `<slug>.story`. Replay shows the note being written again — the pauses
   included.
@@ -269,6 +273,9 @@ Everything is plain files, safe to read, grep, sync, or delete:
 ├── notes/      one Markdown file per note, plus <slug>.story recordings
 └── logs/       logging.txt, one line per entry
 ```
+
+Notes and recordings are written through a temporary file beside the target
+and then replaced, so an interrupted save leaves the previous version intact.
 
 `note new` and `note edit` use `$VISUAL`, then `$EDITOR`; if neither is set,
 Ink looks for `nvim`, `vim`, `nano` or `vi`, and falls back to its own TUI

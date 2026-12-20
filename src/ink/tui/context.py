@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+from ..core.soul_markup import strip_soul_markup
+
 _TAG_RE = re.compile(r"(?<![\w#])#([A-Za-z][\w-]*[\w]|[A-Za-z])")
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*$")
 _LINK_RE = re.compile(
@@ -37,10 +39,12 @@ def extract_tags(text: str) -> list[str]:
     """Hashtags in the note, in order, case-insensitively deduplicated.
 
     Headings (``# Title``) and anything in fenced or inline code are not tags.
+    Soul directive markup is removed first so colour options such as
+    ``colour=#bb9af7`` are not mistaken for Ink hashtags.
     """
     tags: list[str] = []
     seen: set[str] = set()
-    for line in _content_lines(text):
+    for line in _content_lines(strip_soul_markup(text)):
         heading = _HEADING_RE.match(line)
         if heading:
             line = heading.group(2)

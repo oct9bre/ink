@@ -23,6 +23,7 @@ from textual.events import Resize
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
+from ..core.soul_markup import strip_soul_markup
 from .chrome import (
     REPLAY_BADGE_STYLE,
     display_path,
@@ -236,7 +237,9 @@ class ReplayScreen(Screen[None]):
             markdown_text(self.replayer.buffer)
         )
         if self._previewing:
-            self.query_one("#replay-preview", Markdown).update(self.replayer.buffer)
+            self.query_one("#replay-preview", Markdown).update(
+                strip_soul_markup(self.replayer.buffer)
+            )
         self._update_footer()
         self._follow_tail()
 

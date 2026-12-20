@@ -46,6 +46,7 @@ from .palette import (
     TEXT,
     YELLOW,
 )
+from .soul_markup import strip_soul_markup
 from .utils import display_path, safe_terminal_text
 
 #: Markdown in the terminal should look like the TUI preview, not like Rich's
@@ -194,7 +195,10 @@ def display_note_content(filename: str, content: str) -> None:
     title = Text.assemble(("▸ ", FAINT), (filename, f"bold {TEXT}"))
     console.print(
         Panel(
-            InkMarkdown(content, code_theme=INK_CODE_THEME),
+            InkMarkdown(
+                strip_soul_markup(content),
+                code_theme=INK_CODE_THEME,
+            ),
             title=title,
             title_align="left",
             box=box.ROUNDED,

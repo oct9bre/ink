@@ -34,7 +34,6 @@ from shard.tui.soul import (
     SoulStage,
     parse_markdown,
     play_document,
-    strip_directives,
 )
 from textual.app import App, ComposeResult
 from textual.binding import Binding
@@ -45,6 +44,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Markdown, Static
 
 from ..core.config import Config
+from ..core.soul_markup import strip_soul_markup
 from .chrome import EXPLORE_BADGE_STYLE, display_path, keybar_line
 from .context import format_clock, word_count
 from .explore_graph import ExploreGraph, load_explore_graph
@@ -512,7 +512,7 @@ class ExploreScreen(ModalScreen[None]):
         body = self.query_one("#explore-body")
         if not isinstance(body, ExploreBody):
             return
-        await body.update(strip_directives(content))
+        await body.update(strip_soul_markup(content))
         scroller = self.query_one("#explore-scroll", VerticalScroll)
         scroller.scroll_home(animate=False)
         self.call_after_refresh(self._after_layout)
@@ -675,7 +675,7 @@ class ExploreScreen(ModalScreen[None]):
         screen = Text()
         screen.append("Soul could not play this note.\n", style=YELLOW)
         screen.append(f"{message}\n\n", style=DIM)
-        screen.append(strip_directives(content), style=TEXT)
+        screen.append(strip_soul_markup(content), style=TEXT)
         stage.show(screen)
         self._soul_error = message
         self._playing = False

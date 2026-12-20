@@ -39,6 +39,31 @@ def test_markdown_spans_ignore_syntax_inside_fenced_code() -> None:
     assert names[4] == ["md.h1"]
 
 
+def test_markdown_spans_ignore_soul_colour_values_and_markers() -> None:
+    text = (
+        "::: pulse duration=1 beats=2 colour=#bb9af7\n"
+        "Body [fade:from=#4e586d;to=#c6cedd]**bold**[/fade] #real\n"
+        ":::\n"
+    )
+    lines = text.split("\n")
+    rows = markdown_spans(text)
+
+    tagged = [
+        lines[row_index][start:end]
+        for row_index, row in enumerate(rows)
+        for start, end, name in row
+        if name.startswith("md.tag_")
+    ]
+    assert tagged == ["#real"]
+    bold = lines[1].index("**bold**")
+    assert any(
+        start == bold
+        and end == bold + len("**bold**")
+        and name == "md.bold"
+        for start, end, name in rows[1]
+    )
+
+
 def test_markdown_text_applies_the_editor_styles_to_plain_source() -> None:
     text = "# Title #tag\n- [x] done [[link]]\n"
     styled = markdown_text(text)

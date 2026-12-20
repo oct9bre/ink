@@ -53,6 +53,16 @@
 
 ### Fixed
 
+- Rendered Markdown views — the editor's `Ctrl+T` preview, Replay's rendered
+  preview, Explore's settled/fallback body and `ink note read` — now hide
+  Soul directive fences and `[fade:...]...[/fade]` inline tag markers, showing
+  only the prose. Code fences and inline code are left untouched. Ink's tag
+  extraction and editor/Replay source highlighting ignore `#colour` values
+  inside Soul markup, so directive colours no longer appear as `#tags` in the
+  sidebar, tag panel, search or editor.
+- Notes and `.story` recordings are saved through a sibling temporary file and
+  replaced atomically, so a failed or interrupted save leaves the previous
+  version intact; delete confirmations prompt on stderr.
 - Explore's Soul replay now works from both `ink explore` and the `Ctrl+G`
   overlay inside Ink. Playback frames thread back through the running App,
   follow the Explore scroller, and never call app methods that ExploreScreen

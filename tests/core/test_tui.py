@@ -394,6 +394,84 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
     asyncio.run(scenario())
 
 
+def test_preview_hides_soul_markup_and_ignores_colour_tags(
+    ink_home: Path,
+) -> None:
+    text = (
+        "# Soul #real\n\n"
+        "::: fade duration=1.1 from=#0b1020 to=#c6cedd\n"
+        "Dark line.\n"
+        ":::\n\n"
+        "Before [fade:duration=0.8;from=#4e586d;to=#c6cedd]this phrase[/fade] after.\n\n"
+        "::: pulse duration=1.0 beats=2 colour=#bb9af7\n"
+        "Breathing line.\n"
+        ":::\n"
+    )
+    note = write_note(ink_home, "soul-preview.md", text)
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            tags = widget_text(app.query_one("#tag-panel", Static))
+            assert "#real" in tags
+            for colour in ("#0b1020", "#c6cedd", "#4e586d", "#bb9af7"):
+                assert colour not in tags
+            assert app.query_one("#editor", TextArea).text == text
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.2)
+            preview = app.query_one("#preview", Markdown)
+            assert app._previewing
+            assert "Dark line." in preview._markdown
+            assert "Before this phrase after." in preview._markdown
+            assert "Breathing line." in preview._markdown
+            assert "::: fade" not in preview._markdown
+            assert "[fade" not in preview._markdown
+            assert "bb9af7" not in preview._markdown
+
+    asyncio.run(scenario())
+
+
+def test_replay_preview_hides_soul_markup_while_source_stays_raw(
+    ink_home: Path,
+) -> None:
+    text = (
+        "::: fade duration=1 from=#0b1020\n"
+        "Dark line.\n"
+        ":::\n\n"
+        "Before [fade:duration=0.5]this phrase[/fade] after.\n"
+    )
+    note = write_note(ink_home, "soul-replay.md", text)
+    story = Story(
+        header=StoryHeader(title="soul-replay", initial_text=text),
+        events=[],
+    )
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            app.push_screen(ReplayScreen(note, story))
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ReplayScreen)
+            raw = screen.query_one("#replay-text", Static)
+            assert raw.content.plain == text
+
+            await pilot.press("ctrl+t")
+            await pilot.pause(0.2)
+            preview = screen.query_one("#replay-preview", Markdown)
+            assert screen._previewing
+            assert "Dark line." in preview._markdown
+            assert "Before this phrase after." in preview._markdown
+            assert "::: fade" not in preview._markdown
+            assert "[fade" not in preview._markdown
+            assert "0b1020" not in preview._markdown
+
+    asyncio.run(scenario())
+
+
 def test_preview_toggles_between_editor_and_markdown(ink_home: Path) -> None:
     note = write_note(ink_home, "preview.md", "# Title\n\nHello **world**\n")
 

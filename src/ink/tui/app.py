@@ -24,7 +24,8 @@ from textual.widgets.text_area import TextAreaTheme
 
 from ..core.config import Config
 from ..core.models import Note
-from ..core.storage import Storage
+from ..core.soul_markup import strip_soul_markup
+from ..core.storage import Storage, atomic_write_text
 from .chrome import (
     NORMAL_BADGE_STYLE,
     display_path,
@@ -684,7 +685,7 @@ class InkTUI(App):
         changed = text != self._saved_text or not path.exists()
         if changed:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            atomic_write_text(path, text)
 
         has_recording = (
             bool(self.session.recorder.events) or self.session.story is not None
@@ -777,7 +778,9 @@ class InkTUI(App):
     def _refresh_preview(self) -> None:
         if self.session is None:
             return
-        self.query_one("#preview", Markdown).update(self.session.recorder.buffer)
+        self.query_one("#preview", Markdown).update(
+            strip_soul_markup(self.session.recorder.buffer)
+        )
 
     def action_toggle_preview(self) -> None:
         if self.session is None or self.current_path is None:

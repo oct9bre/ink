@@ -15,6 +15,7 @@ from rich.style import Style
 from rich.text import Text
 from textual.widgets import TextArea
 
+from ..core.soul_markup import mask_soul_markup
 from .theme import (
     BLUE,
     CODE_BG,
@@ -85,8 +86,10 @@ def markdown_spans(text: str) -> list[list[tuple[int, int, str]]]:
     """Return ``(start, end, style_name)`` column spans for each line."""
     rows: list[list[tuple[int, int, str]]] = []
     in_fence = False
+    masked_lines = mask_soul_markup(text).split("\n")
 
-    for line in text.split("\n"):
+    for index, line in enumerate(text.split("\n")):
+        masked = masked_lines[index]
         spans: list[tuple[int, int, str]] = []
         if _FENCE_RE.match(line):
             spans.append((0, len(line), "md.fence"))
@@ -99,32 +102,32 @@ def markdown_spans(text: str) -> list[list[tuple[int, int, str]]]:
             rows.append(spans)
             continue
 
-        if _QUOTE_RE.match(line):
+        if _QUOTE_RE.match(masked):
             spans.append((0, len(line), "md.quote"))
 
-        heading = _HEADING_RE.match(line)
+        heading = _HEADING_RE.match(masked)
         if heading:
-            level = len(heading.group(1))
-            spans.append((0, len(line), f"md.h{level}"))
+            if masked.lstrip().startswith("#") and line.lstrip().startswith("#"):
+                spans.append((0, len(line), f"md.h{len(heading.group(1))}"))
         else:
-            bullet = _BULLET_RE.match(line)
+            bullet = _BULLET_RE.match(masked)
             if bullet:
                 spans.append((bullet.start(2), bullet.end(2), "md.bullet"))
-            task = _TASK_RE.match(line)
+            task = _TASK_RE.match(masked)
             if task:
                 name = "md.task_done" if "x" in task.group(2).lower() else "md.task_todo"
                 spans.append((task.start(), task.end(), name))
 
-        for match in _LINK_RE.finditer(line):
+        for match in _LINK_RE.finditer(masked):
             spans.append((match.start(), match.end(), "md.link"))
-        for match in _BOLD_RE.finditer(line):
+        for match in _BOLD_RE.finditer(masked):
             spans.append((match.start(), match.end(), "md.bold"))
-        for match in _ITALIC_RE.finditer(line):
+        for match in _ITALIC_RE.finditer(masked):
             spans.append((match.start(), match.end(), "md.italic"))
-        for match in _TAG_RE.finditer(line):
+        for match in _TAG_RE.finditer(masked):
             spans.append((match.start(), match.end(), _tag_style(match.group(1))))
         # Inline code is applied last so it overrides bold/tag styling inside it.
-        for match in _INLINE_CODE_RE.finditer(line):
+        for match in _INLINE_CODE_RE.finditer(masked):
             spans.append((match.start(), match.end(), "md.code"))
 
         rows.append(spans)

@@ -18,6 +18,8 @@ from pathlib import Path
 
 from recho import Recorder, Story, StoryStorage
 
+from ..core.storage import atomic_write
+
 
 def story_path_for(note_path: Path) -> Path:
     """Where a note's recording lives: first-thought.md -> first-thought.story."""
@@ -81,6 +83,12 @@ def open_session(note_path: Path) -> Session:
 def save_session(session: Session) -> Story:
     """Write the story sidecar; the recorder keeps the story's creation time."""
     story = session.recorder.finalize()
-    StoryStorage.save(story, story_path_for(session.note_path))
+    path = story_path_for(session.note_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(
+        path,
+        lambda temp_path: StoryStorage.save(story, temp_path),
+        suffix=path.suffix,
+    )
     session.story = story
     return story

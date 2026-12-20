@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
+import pytest
 from recho import ActionType, StoryStorage
 
 from ink.tui.echo import open_session, record_change, save_session, story_path_for
@@ -127,6 +129,38 @@ def test_external_edit_resets_the_story(tmp_path: Path) -> None:
     assert reopened.story is None
     assert reopened.recorder.events == []
     assert reopened.recorder.initial_text == "rewritten elsewhere"
+
+
+def test_save_session_keeps_the_previous_story_when_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    note = work / "note.md"
+    note.write_text("Start", encoding="utf-8")
+    first = open_session(note)
+    record_change(first.recorder, "Start more")
+    note.write_text("Start more", encoding="utf-8")
+    save_session(first)
+    story_path = story_path_for(note)
+    previous = story_path.read_text(encoding="utf-8")
+
+    second = open_session(note)
+    record_change(second.recorder, "Start more again")
+    note.write_text("Start more again", encoding="utf-8")
+
+    def fail_replace(_source: Path, _target: Path) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError, match="disk full"):
+        save_session(second)
+
+    assert story_path.read_text(encoding="utf-8") == previous
+    assert sorted(entry.name for entry in work.iterdir()) == [
+        "note.md",
+        "note.story",
+    ]
 
 
 def test_round_trip_through_storage(tmp_path: Path) -> None:

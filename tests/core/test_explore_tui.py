@@ -189,6 +189,35 @@ def test_overflow_links_are_numbered_jumps_and_help_is_available() -> None:
     asyncio.run(scenario())
 
 
+def test_explore_plain_body_hides_soul_markup_but_keeps_prose() -> None:
+    explore = build_explore_graph(
+        {
+            "a": (
+                "# A\n\n"
+                "Before [fade:duration=0.5;from=#4e586d]this phrase[/fade] after.\n\n"
+                "::: fade duration=5.0\n"
+                "Block line.\n"
+                ":::\n"
+            )
+        },
+        "a",
+    )
+
+    async def scenario() -> None:
+        app = ExploreApp(explore, "a", soul=False)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            body = app.screen.query_one("#explore-body")
+            assert isinstance(body, ExploreBody)
+            assert "Before this phrase after." in body._markdown
+            assert "Block line." in body._markdown
+            assert "::: fade" not in body._markdown
+            assert "[fade" not in body._markdown
+            assert "4e586d" not in body._markdown
+
+    asyncio.run(scenario())
+
+
 def test_map_grows_with_visited_rooms() -> None:
     explore = build_explore_graph(
         {"a": "[[b]]", "b": "[[c]]", "c": "end"},

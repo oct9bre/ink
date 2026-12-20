@@ -24,6 +24,21 @@ def test_extract_tags_ignores_headings_and_code() -> None:
     assert extract_tags(text) == ["project", "Alpha", "pfe"]
 
 
+def test_extract_tags_ignores_soul_directive_colours() -> None:
+    text = (
+        "# Soul\n\n"
+        "::: fade duration=1.1 from=#0b1020 to=#c6cedd\n"
+        "Inside prose #realtag.\n"
+        ":::\n\n"
+        "::: pulse duration=1.0 beats=2 colour=#bb9af7\n"
+        "Another line.\n"
+        ":::\n\n"
+        "Inline [fade:duration=0.8;from=#4e586d;to=#c6cedd]phrase[/fade].\n"
+    )
+
+    assert extract_tags(text) == ["realtag"]
+
+
 def test_extract_headings_skips_fences_and_keeps_csharp() -> None:
     text = "# Title\n## Sub ##\n```\n# not\n```\n### C#\n#nohash\n"
     assert extract_headings(text) == [(1, "Title"), (2, "Sub"), (3, "C#")]

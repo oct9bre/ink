@@ -27,7 +27,7 @@ def delete_file(name: str, yes: bool = False) -> None:
                 "non-interactive terminal."
             )
             raise typer.Exit(code=1)
-        typer.confirm(f"Delete note '{name}'?", abort=True)
+        typer.confirm(f"Delete note '{name}'?", abort=True, err=True)
 
     try:
         storage.delete()
