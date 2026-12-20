@@ -33,6 +33,18 @@
   keycaps drop cleanly as the terminal narrows; `Esc` outside search opens the
   command palette. Screenshots: `docs/screenshots/tui.png` and
   `docs/screenshots/footer.png`.
+- Replay and Explore now share the same two-row footer layout and keycap
+  style, each in its own accent. Replay has a green `REPLAY` badge and
+  `Space Pause`/`Resume`/`Replay`, `← −10`, `→ +10`, `R Restart`,
+  `^T Preview`/`Source`, `Q Close`; its event counter, elapsed/total time and
+  playing/paused/finished status moved from the card header into the footer
+  status line, leaving the card title and progress bar. Explore has a purple
+  `EXPLORE` badge, visited position and word count, `S Replay` (when Soul is
+  installed), `B Back`, `R Restart`, `Tab Map`, `? Help`, `Q Back`, and live
+  step/visited/Soul state in the status line. Both mode top-bar labels match
+  their badge colour, and secondary keycaps drop cleanly as the terminal
+  narrows. Screenshot: `docs/screenshots/replay.png`; refreshed
+  `docs/screenshots/explore.png` and `docs/screenshots/explore-map.png`.
 - Ink's TUI scrollbars are a one-cell hairline instead of Textual's block
   scrollbar: a faint continuous track with a `┃` thumb (hover lighter, drag
   blue), transparent background and the usual palette accents across the
@@ -107,9 +119,10 @@
   read-only. Screenshots live at `docs/screenshots/explore.png` and
   `docs/screenshots/explore-map.png`.
 - Replay redesign: the replay screen now uses the same quiet card chrome and
-  plain footer hints instead of the default header/footer and unrelated main
-  shortcuts. A header card shows the title, event counter, elapsed/total
-  time, status and a slim progress bar. The note text is colour-highlighted
+  shared footer instead of the default header/footer and unrelated main
+  shortcuts. The card shows the title and a slim progress bar; the footer
+  status line carries the event counter, elapsed/total time and status. The
+  note text is colour-highlighted
   as Markdown source by default, and `Ctrl+T` toggles between coloured
   source and a rendered Markdown preview during replay; `Space` also restarts
   a finished replay.

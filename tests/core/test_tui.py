@@ -285,8 +285,9 @@ def test_replay_uses_quiet_chrome_and_toggles_rendered_preview(ink_home: Path) -
 
             raw = screen.query_one("#replay-text", Static)
             preview = screen.query_one("#replay-preview", Markdown)
-            footer = screen.query_one("#replay-bottombar", Static)
-            meta = screen.query_one("#replay-meta", Static)
+            footer = screen.query_one("#keybar", Static)
+            status_left = screen.query_one("#status-left", Static)
+            status_right = screen.query_one("#status-right", Static)
             progress = screen.query_one("#replay-progress", Static)
 
             assert isinstance(raw.content, Text)
@@ -294,9 +295,10 @@ def test_replay_uses_quiet_chrome_and_toggles_rendered_preview(ink_home: Path) -
             assert raw.content.spans
             assert all(span.style.color for span in raw.content.spans)
             assert raw.display and not preview.display
-            assert "[^T] Preview" in widget_text(footer)
-            assert "event 0/0" in widget_text(meta)
-            assert "finished" in widget_text(meta)
+            assert "^T Preview" in widget_text(footer)
+            assert "event 0/0" in widget_text(status_right)
+            assert "finished" in widget_text(status_right)
+            assert "replay.md" in widget_text(status_left)
             assert "━" in widget_text(progress)
             assert "100%" in widget_text(progress)
             assert "ink v" in widget_text(screen.query_one("#replay-topbar", Static))
@@ -307,13 +309,13 @@ def test_replay_uses_quiet_chrome_and_toggles_rendered_preview(ink_home: Path) -
             assert not app._previewing
             assert not raw.display and preview.display
             assert preview._markdown == text
-            assert "[^T] Source" in widget_text(footer)
+            assert "^T Source" in widget_text(footer)
 
             await pilot.press("ctrl+t")
             await pilot.pause(0.25)
             assert not screen._previewing
             assert raw.display and not preview.display
-            assert "[^T] Preview" in widget_text(footer)
+            assert "^T Preview" in widget_text(footer)
 
             await pilot.press("q")
             await pilot.pause(0.1)

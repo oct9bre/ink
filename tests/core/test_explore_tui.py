@@ -75,7 +75,7 @@ def test_ctrl_g_saves_and_explores_notes_back_to_ink(ink_home: Path) -> None:
                 screen.query_one("#explore-links", Static)
             )
             assert "1/2 visited" in widget_text(
-                screen.query_one("#explore-stats", Static)
+                screen.query_one("#status-right", Static)
             )
             body = screen.query_one("#explore-body")
             if isinstance(body, Static):
@@ -91,7 +91,7 @@ def test_ctrl_g_saves_and_explores_notes_back_to_ink(ink_home: Path) -> None:
             await pilot.pause(0.15)
             assert screen.engine.active_id == "journal"
             assert "2/2 visited" in widget_text(
-                screen.query_one("#explore-stats", Static)
+                screen.query_one("#status-right", Static)
             )
             assert "journal" in widget_text(
                 screen.query_one("#explore-trail", Static)
@@ -239,8 +239,8 @@ def test_soul_replay_draws_frames_and_finishes() -> None:
             screen = app.screen
             assert isinstance(screen, ExploreScreen)
             body = screen.query_one("#explore-body", Static)
-            stats = screen.query_one("#explore-stats", Static)
-            keys = screen.query_one("#explore-keys", Static)
+            stats = screen.query_one("#status-right", Static)
+            keys = screen.query_one("#keybar", Static)
             assert screen.use_soul
             assert "Fading words." in widget_text(body)
             assert "Tail of the note." in widget_text(body)
@@ -250,7 +250,7 @@ def test_soul_replay_draws_frames_and_finishes() -> None:
             await pilot.pause(0.05)
             assert screen.playing
             assert "soul playing" in widget_text(stats)
-            assert "space skip" in widget_text(keys)
+            assert "Space Skip" in widget_text(keys)
 
             assert await wait_until(pilot, lambda: not screen.playing, timeout=4.5)
             assert screen.playing is False
@@ -259,7 +259,7 @@ def test_soul_replay_draws_frames_and_finishes() -> None:
             assert "Tail of the note." in widget_text(body)
             assert "soul playing" not in widget_text(stats)
             assert "soul error" not in widget_text(stats)
-            assert "s replay" in widget_text(keys)
+            assert "S Replay" in widget_text(keys)
 
     asyncio.run(scenario())
 
@@ -292,7 +292,7 @@ def test_soul_playback_cancels_cleanly_for_navigation_and_overlays() -> None:
             screen = app.screen
             assert isinstance(screen, ExploreScreen)
             body = screen.query_one("#explore-body", Static)
-            stats = screen.query_one("#explore-stats", Static)
+            stats = screen.query_one("#status-right", Static)
             assert isinstance(
                 screen.query_one("#explore-scroll"), object
             )
@@ -433,7 +433,7 @@ def test_soul_parse_errors_fall_back_to_plain_prose() -> None:
             screen = app.screen
             assert isinstance(screen, ExploreScreen)
             body = screen.query_one("#explore-body", Static)
-            stats = screen.query_one("#explore-stats", Static)
+            stats = screen.query_one("#status-right", Static)
             assert "Broken prose." in widget_text(body)
             assert "could not play" in widget_text(body)
             assert "soul error" in widget_text(stats)
@@ -492,7 +492,7 @@ def test_ctrl_g_explore_plays_soul_inside_ink(ink_home: Path) -> None:
             assert isinstance(screen, ExploreScreen)
             assert screen.use_soul
             body = screen.query_one("#explore-body", Static)
-            stats = screen.query_one("#explore-stats", Static)
+            stats = screen.query_one("#status-right", Static)
 
             await pilot.press("s")
             await pilot.pause(0.1)
@@ -554,7 +554,7 @@ def test_soul_inline_tags_render_as_prose_without_error() -> None:
             screen = app.screen
             assert isinstance(screen, ExploreScreen)
             body = screen.query_one("#explore-body", Static)
-            stats = screen.query_one("#explore-stats", Static)
+            stats = screen.query_one("#status-right", Static)
             assert screen._soul_error is None
             assert "Before this phrase after." in widget_text(body)
             assert "Block line." in widget_text(body)

@@ -26,10 +26,11 @@ from ..core.config import Config
 from ..core.models import Note
 from ..core.storage import Storage
 from .chrome import (
+    NORMAL_BADGE_STYLE,
     display_path,
+    fitted_key_hints,
     ink_version,
-    keycap_bar,
-    keycap_bar_width,
+    keybar_line,
 )
 from .context import (
     extract_headings,
@@ -485,7 +486,7 @@ class InkTUI(App):
 
     def _keybar_summary_text(self) -> Text:
         summary = Text()
-        summary.append(" NORMAL ", style=f"bold {TEXT_BRIGHT} on {SELECTION_BG}")
+        summary.append(" NORMAL ", style=NORMAL_BADGE_STYLE)
         summary.append(" ")
         path = self.current_path
         if path is None:
@@ -516,25 +517,11 @@ class InkTUI(App):
         ]
 
     def _fitted_key_hints(self, budget: int) -> list[tuple[str, str]]:
-        hints = self._key_hints()
-        active = list(range(len(hints)))
-        while active:
-            selected = [(hints[i][1], hints[i][2]) for i in active]
-            if keycap_bar_width(selected) <= budget:
-                return selected
-            drop = min(active, key=lambda i: (hints[i][0], i))
-            active.remove(drop)
-        return []
+        return fitted_key_hints(self._key_hints(), budget)
 
     def _keybar_text(self, width: int | None = None) -> Text:
-        bar = self._keybar_summary_text()
         total_width = self.size.width if width is None else width
-        budget = total_width - 4 - bar.cell_len - 2
-        hints = self._fitted_key_hints(max(0, budget))
-        if hints:
-            bar.append("  ")
-            bar.append_text(keycap_bar(hints))
-        return bar
+        return keybar_line(self._keybar_summary_text(), self._key_hints(), total_width)
 
     def _right_panel_text(self) -> Text:
         content = Text()

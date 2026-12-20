@@ -266,17 +266,11 @@ NewNoteScreen {
 }
 
 /* --- replay ---------------------------------------------------------- */
-#replay-topbar,
-#replay-bottombar {
+#replay-topbar {
     height: 1;
     padding: 0 2;
     background: #0e1117;
-}
-#replay-topbar {
     color: #c6cedd;
-}
-#replay-bottombar {
-    color: #7c879c;
 }
 #replay-card {
     height: 1fr;
@@ -285,7 +279,6 @@ NewNoteScreen {
     border: round #252c3b;
 }
 #replay-title,
-#replay-meta,
 #replay-progress {
     padding: 0 2;
     background: #11151f;
@@ -293,10 +286,6 @@ NewNoteScreen {
 #replay-title {
     height: 1;
     color: #c6cedd;
-}
-#replay-meta {
-    height: 1;
-    color: #7c879c;
 }
 #replay-progress {
     height: 2;
@@ -439,18 +428,6 @@ ExploreScreen {
     text-align: center;
     margin: 1 0 0 0;
 }
-#explore-status {
-    height: 1;
-    margin: 1 2 0 2;
-}
-#explore-keys {
-    width: 1fr;
-}
-#explore-stats {
-    width: auto;
-    text-align: right;
-}
-
 ExploreMapScreen {
     background: #0e1117;
 }

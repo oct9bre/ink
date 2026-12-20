@@ -38,17 +38,19 @@ from shard.tui.soul import (
 )
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Horizontal, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.css.query import NoMatches
 from textual.events import Resize
 from textual.screen import ModalScreen
 from textual.widgets import Markdown, Static
 
+from ..core.config import Config
+from .chrome import EXPLORE_BADGE_STYLE, display_path, keybar_line
+from .context import format_clock, word_count
 from .explore_graph import ExploreGraph, load_explore_graph
 from .explore_map import render_map
 from .scrollbar import use_ink_scrollbar
 from .theme import (
-    BLUE,
     CYAN,
     DIM,
     FAINT,
@@ -285,7 +287,7 @@ class ExploreMapScreen(ModalScreen[None]):
 
     def _brand(self) -> Text:
         text = Text()
-        text.append("map", style=f"bold {BLUE}")
+        text.append("map", style=f"bold {MAGENTA}")
         text.append("  ")
         text.append(_clip_label(self.world_name, 24), style=DIM)
         return text
@@ -453,9 +455,11 @@ class ExploreScreen(ModalScreen[None]):
         yield Static(id="explore-rule-bottom")
         yield Static(id="explore-links")
         yield Static(id="explore-compass")
-        with Horizontal(id="explore-status"):
-            yield Static(id="explore-keys")
-            yield Static(id="explore-stats")
+        with Vertical(id="footer"):
+            with Horizontal(id="status-line"):
+                yield Static(Text(""), id="status-left")
+                yield Static(Text(""), id="status-right")
+            yield Static(Text(""), id="keybar")
 
     def on_mount(self) -> None:
         self.render_state()
@@ -470,7 +474,7 @@ class ExploreScreen(ModalScreen[None]):
                 self._last_size = size
                 self._cancel_playback()
                 self._play_slide(instant=True)
-        self.render_chrome()
+        self.render_chrome(event.size.width)
         self.call_after_refresh(self._after_layout)
 
     def _after_layout(self) -> None:
@@ -497,12 +501,12 @@ class ExploreScreen(ModalScreen[None]):
             exclusive=True,
         )
 
-    def render_chrome(self) -> None:
+    def render_chrome(self, width: int | None = None) -> None:
         self._render_brand()
         self._render_trail()
         self._render_links()
         self._render_compass()
-        self._render_status()
+        self._render_status(width)
 
     async def _update_content(self, content: str) -> None:
         body = self.query_one("#explore-body")
@@ -515,7 +519,7 @@ class ExploreScreen(ModalScreen[None]):
 
     def _render_brand(self) -> None:
         text = Text()
-        text.append("explore", style=f"bold {BLUE}")
+        text.append("explore", style=f"bold {MAGENTA}")
         text.append("  ")
         text.append(_clip_label(self.world_name, 28), style=DIM)
         self.query_one("#explore-brand", Static).update(text)
@@ -545,30 +549,29 @@ class ExploreScreen(ModalScreen[None]):
     def _render_compass(self) -> None:
         self.query_one("#explore-compass", Static).update(compass(self.engine))
 
-    def _render_status(self) -> None:
-        pairs: list[tuple[str, str]] = []
-        if self.use_soul:
-            if self._playing:
-                pairs.append(("space", "skip"))
-            else:
-                pairs.append(("s", "replay"))
-        pairs.extend(
-            [
-                ("b", "back"),
-                ("r", "restart"),
-                ("tab", "map"),
-                ("?", "help"),
-                ("q", "back"),
-            ]
-        )
-        keys = Text()
-        for index, (key, label) in enumerate(pairs):
-            if index:
-                keys.append("   ")
-            keys.append(key, style=TEXT)
-            keys.append(f" {label}", style=DIM)
-        self.query_one("#explore-keys", Static).update(keys)
+    def _status_left_text(self) -> Text:
+        status = Text()
+        path = Config("notes").path / f"{self.engine.active_id}.md"
+        status.append(display_path(path), style=TEXT)
+        for part in ("UTF-8", "Markdown"):
+            status.append(" ")
+            status.append("•", style=FAINT)
+            status.append(" ")
+            status.append(part, style=DIM)
+        status.append(" ")
+        status.append("•", style=FAINT)
+        status.append(" ")
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            status.append("in memory", style=DIM)
+        else:
+            status.append("saved", style=GREEN)
+            status.append(" ")
+            status.append(format_clock(mtime), style=DIM)
+        return status
 
+    def _status_right_text(self) -> Text:
         total = len(self.engine.graph.nodes)
         seen = len(self.engine.visited)
         depth = len(self.engine.history)
@@ -588,7 +591,48 @@ class ExploreScreen(ModalScreen[None]):
         if self._overflow:
             stats.append("  ·  ", style=FAINT)
             stats.append("PageDown to scroll", style=YELLOW)
-        self.query_one("#explore-stats", Static).update(stats)
+        return stats
+
+    def _keybar_summary_text(self) -> Text:
+        summary = Text()
+        summary.append(" EXPLORE ", style=EXPLORE_BADGE_STYLE)
+        summary.append(" ")
+        total = len(self.engine.graph.nodes)
+        seen = len(self.engine.visited)
+        summary.append(f"{seen}/{total}", style=f"bold {MAGENTA}")
+        summary.append(": ", style=FAINT)
+        summary.append(f"{self.engine.active_id}.md", style=TEXT)
+        summary.append("  ")
+        words = word_count(self.engine.current_slide.content)
+        summary.append(f"{words} words", style=DIM)
+        return summary
+
+    def _key_hints(self) -> list[tuple[int, str, str]]:
+        hints: list[tuple[int, str, str]] = []
+        if self.use_soul:
+            if self._playing:
+                hints.append((3, "Space", "Skip"))
+            else:
+                hints.append((3, "S", "Replay"))
+        hints.extend(
+            [
+                (3, "B", "Back"),
+                (3, "Tab", "Map"),
+                (2, "R", "Restart"),
+                (1, "?", "Help"),
+                (4, "Q", "Back"),
+            ]
+        )
+        return hints
+
+    def _keybar_text(self, width: int | None = None) -> Text:
+        total_width = self.size.width if width is None else width
+        return keybar_line(self._keybar_summary_text(), self._key_hints(), total_width)
+
+    def _render_status(self, width: int | None = None) -> None:
+        self.query_one("#status-left", Static).update(self._status_left_text())
+        self.query_one("#status-right", Static).update(self._status_right_text())
+        self.query_one("#keybar", Static).update(self._keybar_text(width))
 
     # ---- Soul playback (on demand) ----
 

@@ -28,6 +28,8 @@ $ ink log today
 
 ![Ink footer](docs/screenshots/footer.png)
 
+![Ink Replay](docs/screenshots/replay.png)
+
 ![Ink scrollbar](docs/screenshots/scrollbar.png)
 
 ![Ink Explore](docs/screenshots/explore.png)
@@ -179,6 +181,14 @@ changes. If a note was edited outside Ink and no longer matches its
 recording, the next session starts a fresh recording from the current text
 rather than replaying something that never happened.
 
+Replay and Explore reuse the same two-row footer in their own accent. Replay
+has a green `REPLAY` badge with `Space Pause`/`Resume`/`Replay`,
+`← −10`, `→ +10`, `R Restart`, `^T Preview`/`Source`, `Q Close`, while the
+status line carries the note context and live event/time/status. Explore has
+a purple `EXPLORE` badge with `S Replay` (when Soul is installed), `B Back`,
+`R Restart`, `Tab Map`, `? Help`, `Q Back`, and step/visited/Soul state on the
+right of the status line. Each mode's top-bar label matches its badge colour.
+
 | Key | Action |
 | --- | --- |
 | `Ctrl+N` | New note (title prompt) |
@@ -192,14 +202,16 @@ rather than replaying something that never happened.
 | `Ctrl+B` | Toggle the sidebar |
 | `Ctrl+Q` | Quit (saving unsaved changes) |
 
-Replay opens in the same quiet chrome: a card with the note title, event
-counter, elapsed/total time, status and a slim progress bar. It shows the
-recorded Markdown as coloured source by default; `Ctrl+T` toggles a rendered
-Markdown preview and back (the footer hint changes to `Source`), so you can
-watch either the syntax or the finished page, and switch mid-replay. Replay
-keys: `Space` pause/resume (restarts when finished), `←`/`→` seek ten events,
-`r` restart, `Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an
-interactive terminal and refuses to start when piped.
+Replay opens in the same quiet chrome: a card with the note title and a slim
+progress bar, and a green `REPLAY` footer. Its status line shows the note
+context on the left and live event/time/status (`event 4/12 · 00:05 / 00:20 ·
+● playing`, paused or finished) on the right. It shows the recorded Markdown
+as coloured source by default; `Ctrl+T` toggles a rendered Markdown preview
+and back (the footer keycap changes to `^T Source`), so you can watch either
+the syntax or the finished page, and switch mid-replay. Replay keys: `Space`
+pause/resume (restarts when finished), `←`/`→` seek ten events, `r` restart,
+`Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an interactive
+terminal and refuses to start when piped.
 
 ## Explore
 
@@ -228,7 +240,10 @@ current note first and opens the same reader; `q` or `Esc` returns to writing.
 Explore is read-only and never rewrites notes. When `soul-cli` is installed,
 `s` replays the current note with Soul's effects and `Space` skips playback;
 otherwise the note stays settled Markdown. A long note scrolls with
-`PageUp`/`PageDown` or the mouse wheel.
+`PageUp`/`PageDown` or the mouse wheel. Explore wears the same two-row footer
+as the editor, tinted purple: the status line carries the active note context
+and live step/visited/Soul state, and the keycap bar shows
+`EXPLORE`, the visited position, word count and the reader shortcuts.
 
 | Key | Action |
 | --- | --- |

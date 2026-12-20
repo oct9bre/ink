@@ -18,11 +18,18 @@ from typing import ClassVar
 from recho import Replayer, Story
 from rich.text import Text
 from textual.app import App, ComposeResult
-from textual.containers import Vertical, VerticalScroll
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.events import Resize
 from textual.screen import Screen
 from textual.widgets import Markdown, Static
 
-from .chrome import display_path, hint_bar, ink_version
+from .chrome import (
+    REPLAY_BADGE_STYLE,
+    display_path,
+    ink_version,
+    keybar_line,
+)
+from .context import format_clock
 from .highlight import markdown_text
 from .scrollbar import use_ink_scrollbar
 from .theme import (
@@ -82,17 +89,23 @@ class ReplayScreen(Screen[None]):
         yield Static(Text(""), id="replay-topbar")
         with Vertical(id="replay-card"):
             yield Static(Text(""), id="replay-title")
-            yield Static(Text(""), id="replay-meta")
             yield Static(Text(""), id="replay-progress")
             with VerticalScroll(id="replay-scroll"):
                 yield Static(Text(""), id="replay-text")
                 yield Markdown("", id="replay-preview")
-        yield Static(Text(""), id="replay-bottombar")
+        with Vertical(id="footer"):
+            with Horizontal(id="status-line"):
+                yield Static(Text(""), id="status-left")
+                yield Static(Text(""), id="status-right")
+            yield Static(Text(""), id="keybar")
 
     def on_mount(self) -> None:
         self.query_one("#replay-preview", Markdown).display = False
         self._refresh_view()
         self._schedule_next()
+
+    def on_resize(self, event: Resize) -> None:
+        self._update_footer(event.size.width)
 
     # --- rendering ------------------------------------------------------
 
@@ -124,7 +137,7 @@ class ReplayScreen(Screen[None]):
         bar.append("ink", style=f"bold {BLUE}")
         bar.append(f" v{ink_version()}", style=DIM)
         bar.append("   ")
-        bar.append("replay", style=DIM)
+        bar.append("replay", style=f"bold {GREEN}")
         bar.append("   ")
         bar.append(display_path(self.note_path), style=TEXT)
         return bar
@@ -134,21 +147,6 @@ class ReplayScreen(Screen[None]):
         title.append("▸ ", style=FAINT)
         title.append(self._title(), style=f"bold {TEXT_BRIGHT}")
         return title
-
-    def _meta_text(self) -> Text:
-        total = len(self.story.events)
-        meta = Text()
-        meta.append("event ", style=DIM)
-        meta.append(f"{self.replayer.current_index}/{total}", style=TEXT)
-        meta.append("   ·   ", style=DIM)
-        meta.append(format_time(self._elapsed()), style=TEXT)
-        meta.append(" / ", style=DIM)
-        meta.append(format_time(self._duration()), style=DIM)
-        meta.append("   ·   ", style=DIM)
-        status = self._status_style()
-        meta.append("● ", style=status)
-        meta.append(self._status().lower(), style=status)
-        return meta
 
     def _progress_text(self) -> Text:
         total = len(self.story.events)
@@ -160,33 +158,86 @@ class ReplayScreen(Screen[None]):
         bar.append(f"  {fraction * 100:3.0f}%", style=DIM)
         return bar
 
-    def _bottombar_text(self) -> Text:
+    def _status_left_text(self) -> Text:
+        status = Text()
+        status.append(display_path(self.note_path), style=TEXT)
+        for part in ("UTF-8", "Markdown"):
+            status.append(" ")
+            status.append("•", style=FAINT)
+            status.append(" ")
+            status.append(part, style=DIM)
+        status.append(" ")
+        status.append("•", style=FAINT)
+        status.append(" ")
+        try:
+            mtime = self.note_path.stat().st_mtime
+        except OSError:
+            status.append("in memory", style=DIM)
+        else:
+            status.append("saved", style=GREEN)
+            status.append(" ")
+            status.append(format_clock(mtime), style=DIM)
+        return status
+
+    def _status_right_text(self) -> Text:
+        total = len(self.story.events)
+        status = Text()
+        status.append("event ", style=DIM)
+        status.append(f"{self.replayer.current_index}/{total}", style=TEXT)
+        status.append("  ·  ", style=FAINT)
+        status.append(format_time(self._elapsed()), style=TEXT)
+        status.append(" / ", style=DIM)
+        status.append(format_time(self._duration()), style=DIM)
+        status.append("  ·  ", style=FAINT)
+        color = self._status_style()
+        status.append("● ", style=color)
+        status.append(self._status().lower(), style=color)
+        return status
+
+    def _keybar_summary_text(self) -> Text:
+        summary = Text()
+        summary.append(" REPLAY ", style=REPLAY_BADGE_STYLE)
+        summary.append(" ")
+        summary.append(self.note_path.name, style=TEXT)
+        summary.append("  ")
+        total = len(self.story.events)
+        label = "event" if total == 1 else "events"
+        summary.append(f"{total} {label}", style=DIM)
+        return summary
+
+    def _key_hints(self) -> list[tuple[int, str, str]]:
         if self._finished():
             space = "Replay"
         else:
             space = "Resume" if self.paused else "Pause"
-        return hint_bar(
-            (
-                ("[space]", space),
-                ("[←]", "−10"),
-                ("[→]", "+10"),
-                ("[R]", "Restart"),
-                ("[^T]", "Source" if self._previewing else "Preview"),
-                ("[Q]", "Close"),
-            )
-        )
+        return [
+            (3, "Space", space),
+            (2, "←", "−10"),
+            (2, "→", "+10"),
+            (3, "R", "Restart"),
+            (1, "^T", "Source" if self._previewing else "Preview"),
+            (3, "Q", "Close"),
+        ]
+
+    def _keybar_text(self, width: int | None = None) -> Text:
+        total_width = self.size.width if width is None else width
+        return keybar_line(self._keybar_summary_text(), self._key_hints(), total_width)
+
+    def _update_footer(self, width: int | None = None) -> None:
+        self.query_one("#status-left", Static).update(self._status_left_text())
+        self.query_one("#status-right", Static).update(self._status_right_text())
+        self.query_one("#keybar", Static).update(self._keybar_text(width))
 
     def _refresh_view(self) -> None:
         self.query_one("#replay-topbar", Static).update(self._topbar_text())
         self.query_one("#replay-title", Static).update(self._title_text())
-        self.query_one("#replay-meta", Static).update(self._meta_text())
         self.query_one("#replay-progress", Static).update(self._progress_text())
         self.query_one("#replay-text", Static).update(
             markdown_text(self.replayer.buffer)
         )
         if self._previewing:
             self.query_one("#replay-preview", Markdown).update(self.replayer.buffer)
-        self.query_one("#replay-bottombar", Static).update(self._bottombar_text())
+        self._update_footer()
         self._follow_tail()
 
     def _follow_tail(self) -> None:
