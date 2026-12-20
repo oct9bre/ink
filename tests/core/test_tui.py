@@ -52,6 +52,24 @@ def test_sidebar_lists_notes_and_opens_the_newest(ink_home: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_initial_note_opens_instead_of_the_newest(ink_home: Path) -> None:
+    older = write_note_at(ink_home, "older.md", "old text", 1_000)
+    write_note_at(ink_home, "newer.md", "new text", 2_000)
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=older)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            list_view = app.query_one("#note-list", ListView)
+            editor = app.query_one("#editor", TextArea)
+
+            assert app.current_path == older
+            assert editor.text == "old text"
+            assert list_view.index == 1
+
+    asyncio.run(scenario())
+
+
 def test_typing_records_events_and_saves_note_and_story(ink_home: Path) -> None:
     note = write_note(ink_home, "demo.md", "Hello")
 

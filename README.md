@@ -40,7 +40,7 @@ pip install git+https://github.com/oct9bre/ink.git
 Try it without installing, using [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx --from git+https://github.com/oct9bre/ink.git ink --help
+uvx --from git+https://github.com/oct9bre/ink.git ink
 ```
 
 From a checkout for development:
@@ -59,10 +59,19 @@ Verify:
 ink --version
 ```
 
+Start the writing space:
+
+```bash
+ink
+```
+
+With an interactive terminal, `ink` opens the TUI. When piped, it prints help.
+`ink tui` launches it explicitly.
+
 ## Notes
 
 ```bash
-ink note new "Meeting Notes"     # create and open in $EDITOR
+ink note new "Meeting Notes"     # create and open in $EDITOR (or Ink)
 ink note edit "Meeting Notes"    # open an existing note
 ink note read "Meeting Notes"    # render it in the terminal
 ink note list                    # every note, as a table
@@ -74,8 +83,9 @@ ink note replay "Meeting Notes"  # watch how the note was written
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
 folded, so `Café Résumé` → `cafe-resume.md`. `note new` and `note edit` need an
-interactive terminal; `note delete` refuses to run non-interactively unless
-given `--yes`.
+interactive terminal; they open your editor, or the note in Ink's TUI when no
+external editor is available. `note delete` refuses to run non-interactively
+unless given `--yes`.
 
 ## Logs
 
@@ -101,7 +111,7 @@ being sent to the terminal.
 ## TUI
 
 ```bash
-ink tui
+ink          # or: ink tui
 ```
 
 A Textual writing space with three inset, rounded, bordered cards on a muted
@@ -163,7 +173,9 @@ Everything is plain files, safe to read, grep, sync, or delete:
 └── logs/       logging.txt, one line per entry
 ```
 
-`$EDITOR` decides what `note new` and `note edit` launch (default `nvim`).
+`note new` and `note edit` use `$VISUAL`, then `$EDITOR`; if neither is set,
+Ink looks for `nvim`, `vim`, `nano` or `vi`, and falls back to its own TUI
+editor when none is installed.
 `glow` and `fzf` are optional; Ink says so and exits non-zero when they are
 missing or fail. Unreadable files, invalid UTF-8 and paths that are not
 regular files produce an error instead of a traceback.
@@ -179,7 +191,7 @@ ruff check src tests
 ## Exit codes
 
 - `0` — success
-- `1` — missing note or recording, missing or failed editor/optional tool,
+- `1` — missing note or recording, a failed editor or optional tool,
   unreadable data, or a command that needs an interactive terminal
   (`tui`, `note replay`, `note new`, `note edit`, `note select`, or `note
   delete` without `--yes`)

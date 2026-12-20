@@ -8,7 +8,7 @@ from typer.testing import Result
 
 
 @pytest.fixture
-def no_editor(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+def fake_editor(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
     """Keep `note new` from launching a real editor; record what it opened."""
     opened: list[Path] = []
 
@@ -17,7 +17,8 @@ def no_editor(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
         return True
 
     monkeypatch.setattr("ink.note.commands.new.launch_editor", fake_launch)
-    monkeypatch.setattr("ink.note.commands.new.editor_command", lambda: "true")
+    monkeypatch.setattr("ink.note.commands.new.resolve_editor", lambda: "true")
+    monkeypatch.setattr("ink.note.commands.new.is_interactive", lambda: True)
     return opened
 
 
@@ -30,8 +31,39 @@ def test_help_lists_the_command_groups(invoke: Callable[..., Result]) -> None:
     assert "tui" in result.output
 
 
+def test_bare_ink_prints_help_without_a_terminal(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: False)
+    launched: list[object] = []
+    monkeypatch.setattr(
+        "ink.cli._launch_tui", lambda note=None: launched.append(note)
+    )
+
+    result = invoke()
+
+    assert result.exit_code == 0
+    assert "tui" in result.output
+    assert launched == []
+
+
+def test_bare_ink_opens_the_tui_in_a_terminal(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    launched: list[object] = []
+    monkeypatch.setattr(
+        "ink.cli._launch_tui", lambda note=None: launched.append(note)
+    )
+
+    result = invoke()
+
+    assert result.exit_code == 0
+    assert launched == [None]
+
+
 def test_note_new_creates_the_file_and_opens_it(
-    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+    invoke: Callable[..., Result], ink_home: Path, fake_editor: list[Path]
 ) -> None:
     result = invoke("note", "new", "First Thought")
 
@@ -39,11 +71,11 @@ def test_note_new_creates_the_file_and_opens_it(
     assert result.exit_code == 0
     assert note_path.exists()
     assert "Created new note" in result.output
-    assert no_editor == [note_path]
+    assert fake_editor == [note_path]
 
 
 def test_note_new_says_so_when_the_note_exists(
-    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+    invoke: Callable[..., Result], ink_home: Path, fake_editor: list[Path]
 ) -> None:
     invoke("note", "new", "First Thought")
     result = invoke("note", "new", "First Thought")
@@ -55,8 +87,7 @@ def test_note_new_says_so_when_the_note_exists(
 def test_note_new_without_a_terminal_exits_nonzero(
     invoke: Callable[..., Result], ink_home: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EDITOR", "true")
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    monkeypatch.setattr("ink.note.commands.new.is_interactive", lambda: False)
 
     result = invoke("note", "new", "No Terminal")
 
@@ -65,8 +96,24 @@ def test_note_new_without_a_terminal_exits_nonzero(
     assert not (ink_home / ".ink" / "notes" / "no-terminal.md").exists()
 
 
+def test_note_new_falls_back_to_the_tui_without_an_editor(
+    invoke: Callable[..., Result], ink_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.note.commands.new.is_interactive", lambda: True)
+    monkeypatch.setattr("ink.note.commands.new.resolve_editor", lambda: None)
+    launched: list[object] = []
+    monkeypatch.setattr("ink.tui.app.launch_tui", launched.append)
+
+    result = invoke("note", "new", "Fallback Note")
+
+    note_path = ink_home / ".ink" / "notes" / "fallback-note.md"
+    assert result.exit_code == 0
+    assert note_path.exists()
+    assert launched == [note_path]
+
+
 def test_note_list_shows_created_notes(
-    invoke: Callable[..., Result], no_editor: list[Path]
+    invoke: Callable[..., Result], fake_editor: list[Path]
 ) -> None:
     invoke("note", "new", "Meeting Notes")
 
@@ -104,7 +151,7 @@ def test_note_read_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> 
 
 
 def test_note_delete_refuses_non_interactively_without_yes(
-    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+    invoke: Callable[..., Result], ink_home: Path, fake_editor: list[Path]
 ) -> None:
     invoke("note", "new", "Temporary")
     note_path = ink_home / ".ink" / "notes" / "temporary.md"
@@ -117,7 +164,7 @@ def test_note_delete_refuses_non_interactively_without_yes(
 
 
 def test_note_delete_removes_the_file_with_yes(
-    invoke: Callable[..., Result], ink_home: Path, no_editor: list[Path]
+    invoke: Callable[..., Result], ink_home: Path, fake_editor: list[Path]
 ) -> None:
     invoke("note", "new", "Temporary")
     note_path = ink_home / ".ink" / "notes" / "temporary.md"
@@ -141,6 +188,24 @@ def test_note_edit_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> 
 
     assert result.exit_code == 1
     assert "does not exist" in result.output
+
+
+def test_note_edit_falls_back_to_the_tui_without_an_editor(
+    invoke: Callable[..., Result], ink_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    note_path = notes / "existing.md"
+    note_path.write_text("already here", encoding="utf-8")
+    monkeypatch.setattr("ink.note.commands.edit.is_interactive", lambda: True)
+    monkeypatch.setattr("ink.note.commands.edit.resolve_editor", lambda: None)
+    launched: list[object] = []
+    monkeypatch.setattr("ink.tui.app.launch_tui", launched.append)
+
+    result = invoke("note", "edit", "Existing")
+
+    assert result.exit_code == 0
+    assert launched == [note_path]
 
 
 def test_note_glow_without_glow_installed_exits_nonzero(
@@ -208,6 +273,21 @@ def test_tui_refuses_a_non_interactive_terminal(
 
     assert result.exit_code == 1
     assert "interactive terminal" in result.output
+
+
+def test_tui_launches_when_interactive(
+    invoke: Callable[..., Result], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    launched: list[object] = []
+    monkeypatch.setattr(
+        "ink.cli._launch_tui", lambda note=None: launched.append(note)
+    )
+
+    result = invoke("tui")
+
+    assert result.exit_code == 0
+    assert launched == [None]
 
 
 def test_note_replay_missing_note_exits_nonzero(invoke: Callable[..., Result]) -> None:

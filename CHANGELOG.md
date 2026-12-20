@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Bare `ink` opens the TUI on an interactive terminal and prints help when
+  piped. `ink tui` still launches the TUI explicitly.
+- `ink note new` and `ink note edit` resolve `$VISUAL`, then `$EDITOR`, and
+  fall back to an installed `nvim`, `vim`, `nano` or `vi`; when no external
+  editor is available the note opens in Ink's TUI instead of failing.
 - `recho-cli` is installed from `github.com/oct9bre/recho-cli` instead of
   waiting for a PyPI release, so a fresh Ink install resolves the replay engine
   automatically.

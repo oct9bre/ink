@@ -170,8 +170,9 @@ class InkTUI(App):
         ("ctrl+q", "quit", "Quit"),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, initial_note: Path | None = None) -> None:
         super().__init__()
+        self.initial_note = initial_note
         self.notes: list[Path] = []
         self.visible_notes: list[Path] = []
         self.session: Session | None = None
@@ -226,9 +227,21 @@ class InkTUI(App):
         editor.theme = "ink"
         self.query_one("#preview", Markdown).display = False
         if self.notes:
+            target = self.notes[0]
+            if self.initial_note is not None:
+                initial = next(
+                    (
+                        path
+                        for path in self.notes
+                        if path.resolve() == self.initial_note.resolve()
+                    ),
+                    None,
+                )
+                if initial is not None:
+                    target = initial
             list_view = self.query_one("#note-list", ListView)
-            list_view.index = 0
-            self.load_note(self.notes[0])
+            list_view.index = self.notes.index(target)
+            self.load_note(target)
         else:
             editor.disabled = True
         self.visible_notes = [
@@ -697,8 +710,13 @@ class InkTUI(App):
             self.action_quit()
 
 
+def launch_tui(note_path: Path | None = None) -> None:
+    """Open Ink's writing space, optionally focused on one note."""
+    InkTUI(initial_note=note_path).run()
+
+
 def main() -> None:
-    InkTUI().run()
+    launch_tui()
 
 
 if __name__ == "__main__":

@@ -9,17 +9,18 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
+from .core.terminal import is_interactive
 from .core.version import ink_version
 
 app = typer.Typer(
     name="ink",
     help="Ink CLI: a quiet place for notes and logs in the terminal.",
     add_completion=True,
-    no_args_is_help=True,
 )
 
 note_app = typer.Typer(
@@ -29,8 +30,9 @@ note_app = typer.Typer(
 app.add_typer(note_app, name="note")
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def root(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option(
@@ -42,6 +44,11 @@ def root(
     ] = False,
 ) -> None:
     """Ink CLI: a quiet place for notes and logs in the terminal."""
+    if ctx.invoked_subcommand is None:
+        if is_interactive():
+            _launch_tui()
+        else:
+            typer.echo(ctx.get_help())
 
 
 def _show_version(value: bool) -> None:
@@ -172,16 +179,20 @@ def log_command(
 # --- app commands ---
 
 
+def _launch_tui(note: Path | None = None) -> None:
+    from .tui.app import launch_tui
+
+    launch_tui(note)
+
+
 @app.command("tui")
 def tui():
     """Launch the interactive TUI."""
-    if not sys.stdout.isatty():
+    if not is_interactive():
         typer.echo("Error: `ink tui` needs an interactive terminal.", err=True)
         raise typer.Exit(code=1)
 
-    from .tui.app import InkTUI
-
-    InkTUI().run()
+    _launch_tui()
 
 
 def _silence_broken_pipe() -> None:
