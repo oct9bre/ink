@@ -3,6 +3,19 @@ Screen {
     color: #c6cedd;
 }
 
+/* --- scrollbars ------------------------------------------------------ */
+* {
+    scrollbar-size-horizontal: 1;
+    scrollbar-size-vertical: 1;
+    scrollbar-background: transparent;
+    scrollbar-background-hover: transparent;
+    scrollbar-background-active: transparent;
+    scrollbar-color: #7c879c;
+    scrollbar-color-hover: #929eb5;
+    scrollbar-color-active: #8ab4f8;
+    scrollbar-corner-color: transparent;
+}
+
 #topbar {
     height: 1;
     padding: 0 2;
@@ -149,7 +162,6 @@ SidebarHandle:hover {
     background: #11151f;
     color: #c6cedd;
     overflow-y: auto;
-    scrollbar-size-vertical: 1;
 }
 #preview MarkdownH1,
 #replay-preview MarkdownH1 {
@@ -271,7 +283,6 @@ NewNoteScreen {
     padding: 1 2;
     background: #11151f;
     overflow-y: auto;
-    scrollbar-size-vertical: 1;
 }
 #replay-text {
     width: 1fr;
@@ -322,7 +333,6 @@ ExploreScreen {
     height: 1fr;
     align-horizontal: center;
     padding: 1 0 0 0;
-    scrollbar-size-vertical: 1;
     scrollbar-visibility: hidden;
 }
 #explore-body {
@@ -443,7 +453,6 @@ ExploreMapScreen {
     align-horizontal: center;
     align-vertical: middle;
     padding: 1 0;
-    scrollbar-size-vertical: 1;
     scrollbar-visibility: hidden;
 }
 #explore-map-canvas {
@@ -474,7 +483,6 @@ ExploreHelpScreen {
     border: round #323b4f;
     background: #151a24;
     padding: 1 2;
-    scrollbar-size-vertical: 1;
 }
 #explore-help-text {
     width: 100%;

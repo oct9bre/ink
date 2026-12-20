@@ -24,6 +24,7 @@ from textual.widgets import Markdown, Static
 
 from .chrome import display_path, hint_bar, ink_version
 from .highlight import markdown_text
+from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
     CYAN,
@@ -318,6 +319,7 @@ class ReplayApp(App):
     TITLE = "Ink Replay"
 
     def __init__(self, note_path: Path, story: Story) -> None:
+        use_ink_scrollbar()
         super().__init__()
         self.note_path = note_path
         self.story = story

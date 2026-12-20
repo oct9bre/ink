@@ -22,6 +22,14 @@
 - `shard` is installed from `github.com/oct9bre/shard-cli` for Explore mode,
   with an optional `soul` extra for on-demand Soul playback.
 
+### Added
+
+- Ink's TUI scrollbars are a one-cell hairline instead of Textual's block
+  scrollbar: a faint continuous track with a `┃` thumb (hover lighter, drag
+  blue), transparent background and the usual palette accents across the
+  editor, preview, replay and Explore overlays. Screenshots:
+  `docs/screenshots/scrollbar.png` and `scrollbar-preview.png`.
+
 ### Fixed
 
 - Explore's Soul replay now works from both `ink explore` and the `Ctrl+G`

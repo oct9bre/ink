@@ -37,6 +37,7 @@ from .context import (
 from .echo import Session, open_session, record_change, save_session
 from .graph import link_graph
 from .highlight import MARKDOWN_STYLES, MarkdownTextArea
+from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
     CURSOR_LINE,
@@ -173,6 +174,7 @@ class InkTUI(App):
     ]
 
     def __init__(self, initial_note: Path | None = None) -> None:
+        use_ink_scrollbar()
         super().__init__()
         self.initial_note = initial_note
         self.notes: list[Path] = []

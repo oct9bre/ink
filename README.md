@@ -26,6 +26,8 @@ $ ink log today
 
 ![Ink TUI](docs/screenshots/tui.png)
 
+![Ink scrollbar](docs/screenshots/scrollbar.png)
+
 ![Ink Explore](docs/screenshots/explore.png)
 
 ![Ink Explore map](docs/screenshots/explore-map.png)
@@ -149,6 +151,9 @@ deep-navy background:
   Markdown headings, `#tags`, `[[wikilinks]]`, links, task markers, inline
   code and emphasis are colour-highlighted through a custom `TextAreaTheme`;
   the theme also colours the cursor, current line, selection and brackets.
+  Long notes, the rendered preview, replay and help scroll with a one-cell
+  hairline bar: a faint track and a quiet thumb that brightens on hover and
+  drag instead of Textual's generic block scrollbar.
   `Ctrl+T` switches to a rendered Markdown preview and back (the footer hint
   becomes `Edit`). Every edit is recorded through the `recho-cli` engine as
   an event with its position and timing, stored beside the note as

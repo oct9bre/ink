@@ -46,6 +46,7 @@ from textual.widgets import Markdown, Static
 
 from .explore_graph import ExploreGraph, load_explore_graph
 from .explore_map import render_map
+from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
     CYAN,
@@ -892,6 +893,7 @@ class ExploreApp(App[None]):
         *,
         soul: bool | None = None,
     ) -> None:
+        use_ink_scrollbar()
         super().__init__()
         self.explore = explore
         self.world_name = world_name or explore.start_id
