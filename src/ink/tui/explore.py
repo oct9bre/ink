@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from rich.console import Console
-from rich.text import Text
+from rich.style import Style
+from rich.text import Span, Text
 from shard.core.graph import Engine
 from shard.core.models import Direction
 from shard.tui.soul import (
@@ -26,7 +28,6 @@ from shard.tui.soul import (
     SHARD_SOUL_THEME,
     SOUL_AVAILABLE,
     CancelledClock,
-    MarkupError,
     PlaybackCancelled,
     RenderContext,
     SoulOutput,
@@ -194,6 +195,10 @@ class ExploreHelpScreen(ModalScreen[None]):
         Binding("ctrl+c", "app.quit", "Quit", show=False, priority=True),
     ]
 
+    def __init__(self, use_soul: bool = False) -> None:
+        super().__init__()
+        self.use_soul = use_soul
+
     SECTIONS: ClassVar[list[tuple[str, list[tuple[str, str]]]]] = [
         (
             "Movement",
@@ -229,7 +234,7 @@ class ExploreHelpScreen(ModalScreen[None]):
         sections: list[tuple[str, list[tuple[str, str]]]] = []
         for section, rows in self.SECTIONS:
             rows = list(rows)
-            if section == "Reading" and getattr(self.app, "use_soul", False):
+            if section == "Reading" and self.use_soul:
                 rows.extend(
                     [
                         ("space", "skip the Soul playback"),
@@ -328,6 +333,65 @@ class ExploreMapScreen(ModalScreen[None]):
 
     async def action_dismiss(self, result: None = None) -> None:
         self.dismiss(result)
+
+
+def _resolve_style(console: Console, name: str) -> Style:
+    """Resolve a Soul semantic style, tolerating inline directive names."""
+    try:
+        return console.get_style(name)
+    except Exception:  # noqa: BLE001 - unknown inline tags stay plain text
+        return Style()
+
+
+def _resolve_screen(screen: Text, console: Console) -> Text:
+    resolved = Text(screen.plain)
+    if screen.style:
+        resolved.style = _resolve_style(console, screen.style)
+    for span in screen.spans:
+        style = _resolve_style(console, span.style) if span.style else Style()
+        resolved.spans.append(Span(span.start, span.end, style))
+    return resolved
+
+
+class _ExploreSoulOutput(SoulOutput):
+    """SoulOutput whose frames tolerate inline tags without a theme style.
+
+    Soul marks an inline directive such as ``[fade]...[/fade]`` inside a
+    paragraph with a ``soul.fade`` span. There is no theme entry for that
+    marker (the prose renders without animation), and Shard's own resolver
+    raises MissingStyle on it. Resolve unknown styles to plain text instead.
+    """
+
+    def _screen(self) -> Text:
+        screen = Text()
+        lines = list(self.lines)
+        if self.current.plain or not lines:
+            lines.append(self.current)
+        for index, line in enumerate(lines):
+            if index:
+                screen.append("\n")
+            screen.append_text(line)
+        return _resolve_screen(screen, self.console)
+
+
+class _SoulHost:
+    """Bridge ``SoulOutput``'s app contract to an ExploreScreen inside any App."""
+
+    def __init__(self, screen: ExploreScreen) -> None:
+        self._screen = screen
+        self._app = screen.app
+
+    @property
+    def generation(self) -> int:
+        return self._screen.generation
+
+    def show_output(self, stage: SoulStage, screen: Text, generation: int) -> None:
+        self._screen.show_output(stage, screen, generation)
+
+    def call_from_thread(
+        self, callback: Callable[..., Any], *args: Any, **kwargs: Any
+    ) -> Any:
+        return self._app.call_from_thread(callback, *args, **kwargs)
 
 
 class ExploreScreen(ModalScreen[None]):
@@ -548,7 +612,12 @@ class ExploreScreen(ModalScreen[None]):
         """Paint an output frame only if its playback is still current."""
         if generation != self._generation:
             return
-        stage.show(screen, self._playing)
+        # SoulStage.show(..., follow=True) asks the running App for
+        # follow_output(); Explore is a screen inside Ink or ExploreApp, so
+        # follow from here where the scroller lives.
+        stage.show(screen)
+        if self._playing:
+            self.follow_output()
 
     def _start_current_slide(self) -> None:
         # Exploration stays quiet: the note is already legible on arrival.
@@ -556,9 +625,23 @@ class ExploreScreen(ModalScreen[None]):
         self._played.add(self.engine.active_id)
         self._play_slide(instant=True)
 
+    def _show_fallback(self, content: str, message: str) -> None:
+        stage = self.query_one("#explore-body", SoulStage)
+        screen = Text()
+        screen.append("Soul could not play this note.\n", style=YELLOW)
+        screen.append(f"{message}\n\n", style=DIM)
+        screen.append(strip_directives(content), style=TEXT)
+        stage.show(screen)
+        self._soul_error = message
+        self._playing = False
+        self._render_status()
+        self.call_after_refresh(self._scroll_home)
+        self.call_after_refresh(self._after_layout)
+
     def _play_slide(self, *, instant: bool) -> None:
         assert SHARD_SOUL_THEME is not None
         self._cancel_playback()
+        self._soul_error = None
         generation = self._generation
         stage = self.query_one("#explore-body", SoulStage)
         console = Console(
@@ -571,17 +654,12 @@ class ExploreScreen(ModalScreen[None]):
         content = self.engine.current_slide.content
         try:
             document = parse_markdown(content)
-        except MarkupError as exc:
-            message = Text(
-                f"Soul could not read this note.\n\n{exc}\n\n", style=YELLOW
-            )
-            message.append(content, style=TEXT)
-            stage.show(message)
-            self._playing = False
-            self._render_status()
+        except Exception as exc:  # noqa: BLE001 - malformed notes stay readable
+            self._show_fallback(content, str(exc))
             return
 
-        output = SoulOutput(self, stage, console, generation)
+        host = _SoulHost(self)
+        output = _ExploreSoulOutput(host, stage, console, generation)
         context = RenderContext(
             output=output,
             theme=SHARD_SOUL_THEME,
@@ -593,7 +671,13 @@ class ExploreScreen(ModalScreen[None]):
         )
 
         if instant:
-            play_document(document, context)
+            try:
+                play_document(document, context)
+            except PlaybackCancelled:
+                pass
+            except Exception as exc:  # noqa: BLE001 - fall back to plain prose
+                self._show_fallback(content, str(exc))
+                return
             self._playing = False
             self._render_status()
             self.call_after_refresh(self._scroll_home)
@@ -603,7 +687,7 @@ class ExploreScreen(ModalScreen[None]):
         self._playing = True
         self._render_status()
         self.run_worker(
-            lambda: self._run_playback(document, context, generation),
+            lambda: self._run_playback(document, context, generation, host),
             thread=True,
             group="explore-soul-playback",
             exclusive=True,
@@ -614,6 +698,7 @@ class ExploreScreen(ModalScreen[None]):
         document: Document,
         context: RenderContext,
         generation: int,
+        host: _SoulHost,
     ) -> None:
         try:
             play_document(document, context)
@@ -621,20 +706,20 @@ class ExploreScreen(ModalScreen[None]):
             return
         except Exception as exc:  # noqa: BLE001 - a bad effect must not kill Ink
             try:
-                self.call_from_thread(self._playback_failed, str(exc))
-            except RuntimeError:
+                host.call_from_thread(self._playback_failed, str(exc), generation)
+            except Exception:  # noqa: BLE001 - the app may be closing
                 return
             return
-        if generation == self._generation:
+        if generation == host.generation:
             try:
-                self.call_from_thread(self._finish_playback, generation)
-            except RuntimeError:
+                host.call_from_thread(self._finish_playback, generation)
+            except Exception:  # noqa: BLE001 - the app may be closing
                 return
 
-    def _playback_failed(self, message: str) -> None:
-        self._soul_error = message
-        self._playing = False
-        self._render_status()
+    def _playback_failed(self, message: str, generation: int) -> None:
+        if generation != self._generation:
+            return
+        self._show_fallback(self.engine.current_slide.content, message)
 
     def _finish_playback(self, generation: int) -> None:
         if generation != self._generation:
@@ -701,7 +786,8 @@ class ExploreScreen(ModalScreen[None]):
     def action_go_back(self) -> None:
         if not self._is_active() or not self.engine.history:
             return
-        self._settle()
+        if self.use_soul:
+            self._cancel_playback()
         self.engine.back()
         self.render_state()
 
@@ -714,19 +800,33 @@ class ExploreScreen(ModalScreen[None]):
         self.engine.restart()
         self.render_state()
 
+    def _page(self, *, up: bool) -> None:
+        try:
+            scroller = self.query_one("#explore-scroll", VerticalScroll)
+        except NoMatches:
+            return
+        if up:
+            scroller.scroll_page_up()
+        else:
+            scroller.scroll_page_down()
+
     def action_scroll_up(self) -> None:
         if not self._is_active():
             return
         if self._playing:
-            self.action_skip()
-        self.query_one("#explore-scroll", VerticalScroll).scroll_page_up()
+            self._settle()
+            self.call_after_refresh(lambda: self._page(up=True))
+            return
+        self._page(up=True)
 
     def action_scroll_down(self) -> None:
         if not self._is_active():
             return
         if self._playing:
-            self.action_skip()
-        self.query_one("#explore-scroll", VerticalScroll).scroll_page_down()
+            self._settle()
+            self.call_after_refresh(lambda: self._page(up=False))
+            return
+        self._page(up=False)
 
     def action_skip(self) -> None:
         if not self._is_active() or not self._playing:
@@ -744,7 +844,7 @@ class ExploreScreen(ModalScreen[None]):
         if not self._is_active():
             return
         self._settle()
-        self.app.push_screen(ExploreHelpScreen())
+        self.app.push_screen(ExploreHelpScreen(use_soul=self.use_soul))
 
     def action_map(self) -> None:
         if self.app.screen is not self:

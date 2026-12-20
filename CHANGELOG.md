@@ -24,6 +24,15 @@
 
 ### Fixed
 
+- Explore's Soul replay now works from both `ink explore` and the `Ctrl+G`
+  overlay inside Ink. Playback frames thread back through the running App,
+  follow the Explore scroller, and never call app methods that ExploreScreen
+  does not own; help shows the Soul keys inside Ink too. Moving, going back,
+  restarting, opening the map/help, skipping, scrolling, resizing, replaying
+  again and leaving while a replay runs all cancel the old worker and settle
+  cleanly. Malformed directives fall back to plain prose with an error notice,
+  and inline tags such as `[fade]...[/fade]` inside a paragraph render their
+  inner text without tripping over Soul's marker styles.
 - `ink note new` no longer claims a brand-new note already exists. `Storage`
   now reports whether it actually created the file.
 - `ink log "text"` works as documented. `log` is one command that dispatches on

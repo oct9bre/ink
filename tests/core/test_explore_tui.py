@@ -209,9 +209,28 @@ def test_map_grows_with_visited_rooms() -> None:
     assert "c" in second_map
 
 
+async def wait_until(pilot, predicate, timeout: float = 3.0) -> bool:
+    for _ in range(int(timeout / 0.02)):
+        if predicate():
+            return True
+        await pilot.pause(0.02)
+    return predicate()
+
+
 @pytest.mark.skipif(not SOUL_AVAILABLE, reason="soul-cli is not installed")
-def test_soul_replay_is_optional_and_can_be_skipped() -> None:
-    explore = build_explore_graph({"a": "Hello from [[b]]", "b": "Bye"}, "a")
+def test_soul_replay_draws_frames_and_finishes() -> None:
+    explore = build_explore_graph(
+        {
+            "a": (
+                "# A\n\n"
+                "::: fade duration=3.0\n"
+                "Fading words.\n"
+                ":::\n\n"
+                "Tail of the note.\n"
+            )
+        },
+        "a",
+    )
 
     async def scenario() -> None:
         app = ExploreApp(explore, "a", soul=True)
@@ -219,26 +238,336 @@ def test_soul_replay_is_optional_and_can_be_skipped() -> None:
             await pilot.pause(0.2)
             screen = app.screen
             assert isinstance(screen, ExploreScreen)
+            body = screen.query_one("#explore-body", Static)
+            stats = screen.query_one("#explore-stats", Static)
+            keys = screen.query_one("#explore-keys", Static)
             assert screen.use_soul
-            assert "Hello" in widget_text(
-                screen.query_one("#explore-body", Static)
-            )
+            assert "Fading words." in widget_text(body)
+            assert "Tail of the note." in widget_text(body)
+            assert "soul playing" not in widget_text(stats)
 
             await pilot.press("s")
             await pilot.pause(0.05)
             assert screen.playing
-            assert "soul playing" in widget_text(
-                screen.query_one("#explore-stats", Static)
+            assert "soul playing" in widget_text(stats)
+            assert "space skip" in widget_text(keys)
+
+            assert await wait_until(pilot, lambda: not screen.playing, timeout=4.5)
+            assert screen.playing is False
+            assert screen._soul_error is None
+            assert "Fading words." in widget_text(body)
+            assert "Tail of the note." in widget_text(body)
+            assert "soul playing" not in widget_text(stats)
+            assert "soul error" not in widget_text(stats)
+            assert "s replay" in widget_text(keys)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.skipif(not SOUL_AVAILABLE, reason="soul-cli is not installed")
+def test_soul_playback_cancels_cleanly_for_navigation_and_overlays() -> None:
+    notes = {
+        "a": (
+            "# A\n\n"
+            "::: fade duration=5.0\n"
+            "Slow line A.\n"
+            ":::\n\n"
+            "End of A.\n\n"
+            "[[b]]\n"
+        ),
+        "b": (
+            "# B\n\n"
+            "::: fade duration=5.0\n"
+            "Slow line B.\n"
+            ":::\n\n"
+            "[[a]]\n"
+        ),
+    }
+    explore = build_explore_graph(notes, "a")
+
+    async def scenario() -> None:
+        app = ExploreApp(explore, "a", soul=True)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ExploreScreen)
+            body = screen.query_one("#explore-body", Static)
+            stats = screen.query_one("#explore-stats", Static)
+            assert isinstance(
+                screen.query_one("#explore-scroll"), object
             )
-            assert "space skip" in widget_text(
-                screen.query_one("#explore-keys", Static)
+
+            def replaying() -> bool:
+                return screen.playing
+
+            # Map while playing settles the current note first.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            await pilot.press("tab")
+            await pilot.pause(0.15)
+            assert isinstance(app.screen, ExploreMapScreen)
+            assert not screen.playing
+            await pilot.press("tab")
+            await pilot.pause(0.1)
+            assert app.screen is screen
+            assert "Slow line A." in widget_text(body)
+            assert "End of A." in widget_text(body)
+
+            # Help while playing settles, and shows the Soul keys inside Ink.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            await pilot.press("?")
+            await pilot.pause(0.1)
+            assert isinstance(app.screen, ExploreHelpScreen)
+            assert not screen.playing
+            help_text = widget_text(
+                app.screen.query_one("#explore-help-text", Static)
             )
+            assert "skip the Soul playback" in help_text
+            assert "replay this note with Soul" in help_text
+            await pilot.press("escape")
+            await pilot.pause(0.1)
+            assert app.screen is screen
+            assert "Slow line A." in widget_text(body)
+            assert "End of A." in widget_text(body)
+
+            # Moving cancels playback and settles the arrival.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            direction = next(
+                key
+                for key, target in screen.engine.current_slide.exits.items()
+                if target == "b"
+            )
+            await pilot.press(DIRECTION_KEYS[direction])
+            await pilot.pause(0.15)
+            assert screen.engine.active_id == "b"
+            assert not screen.playing
+            assert "Slow line B." in widget_text(body)
+
+            # Back and restart stay clean while a replay is running.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            await pilot.press("b")
+            await pilot.pause(0.15)
+            assert screen.engine.active_id == "a"
+            assert not screen.playing
+            assert "Slow line A." in widget_text(body)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            await pilot.press("r")
+            await pilot.pause(0.15)
+            assert screen.engine.active_id == "a"
+            assert screen.engine.history == []
+            assert not screen.playing
+            assert "End of A." in widget_text(body)
+
+            # Skip, scrolling, and a second s all cancel the old worker.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            await pilot.press("space")
+            await pilot.pause(0.15)
+            assert not screen.playing
+            assert "End of A." in widget_text(body)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            await pilot.press("pagedown")
+            await pilot.pause(0.15)
+            assert not screen.playing
+            assert "End of A." in widget_text(body)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert replaying()
+            assert screen._soul_error is None
+            await pilot.press("space")
+            await pilot.pause(0.15)
+            assert not screen.playing
+            assert "soul error" not in widget_text(stats)
+
+            # A resize settles the current note rather than leaving a frame.
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            await pilot.resize_terminal(90, 28)
+            await pilot.pause(0.25)
+            assert not screen.playing
+            assert screen._soul_error is None
+            assert "End of A." in widget_text(body)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.skipif(not SOUL_AVAILABLE, reason="soul-cli is not installed")
+def test_soul_parse_errors_fall_back_to_plain_prose() -> None:
+    explore = build_explore_graph(
+        {
+            "bad": (
+                "::: fade duration=abc\n"
+                "Broken prose.\n"
+                ":::\n\n"
+                "See [[ok]].\n"
+            ),
+            "ok": (
+                "::: fade duration=0.3\n"
+                "Healthy prose.\n"
+                ":::\n\n"
+                "Back to [[bad]].\n"
+            ),
+        },
+        "bad",
+    )
+
+    async def scenario() -> None:
+        app = ExploreApp(explore, "bad", soul=True)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ExploreScreen)
+            body = screen.query_one("#explore-body", Static)
+            stats = screen.query_one("#explore-stats", Static)
+            assert "Broken prose." in widget_text(body)
+            assert "could not play" in widget_text(body)
+            assert "soul error" in widget_text(stats)
+            assert not screen.playing
+
+            await pilot.press("s")
+            await pilot.pause(0.1)
+            assert not screen.playing
+            assert screen._soul_error is not None
+            assert "Broken prose." in widget_text(body)
+
+            direction = next(
+                key
+                for key, target in screen.engine.current_slide.exits.items()
+                if target == "ok"
+            )
+            await pilot.press(DIRECTION_KEYS[direction])
+            await pilot.pause(0.15)
+            assert screen.engine.active_id == "ok"
+            assert screen._soul_error is None
+            assert "Healthy prose." in widget_text(body)
+            assert "soul error" not in widget_text(stats)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.skipif(not SOUL_AVAILABLE, reason="soul-cli is not installed")
+def test_ctrl_g_explore_plays_soul_inside_ink(ink_home: Path) -> None:
+    note = write_note(
+        ink_home,
+        "mood.md",
+        (
+            "# Mood\n\n"
+            "::: fade duration=3.0\n"
+            "A fading line.\n"
+            ":::\n\n"
+            "End of mood.\n\n"
+            "[[other]]\n"
+        ),
+        1_000,
+    )
+    write_note(
+        ink_home,
+        "other.md",
+        "# Other\n\n::: type cps=5\nSlow other.\n:::\n",
+        2_000,
+    )
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=note)
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+g")
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ExploreScreen)
+            assert screen.use_soul
+            body = screen.query_one("#explore-body", Static)
+            stats = screen.query_one("#explore-stats", Static)
+
+            await pilot.press("s")
+            await pilot.pause(0.1)
+            assert screen.playing
+            assert "soul playing" in widget_text(stats)
 
             await pilot.press("space")
             await pilot.pause(0.15)
             assert not screen.playing
-            assert "Hello from [[b]]" in widget_text(
-                screen.query_one("#explore-body", Static)
+            assert "A fading line." in widget_text(body)
+            assert "End of mood." in widget_text(body)
+            assert "soul error" not in widget_text(stats)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert screen.playing
+            await pilot.press("?")
+            await pilot.pause(0.1)
+            assert isinstance(app.screen, ExploreHelpScreen)
+            assert not screen.playing
+            help_text = widget_text(
+                app.screen.query_one("#explore-help-text", Static)
             )
+            assert "replay this note with Soul" in help_text
+            assert "skip the Soul playback" in help_text
+            await pilot.press("escape")
+            await pilot.pause(0.1)
+            assert app.screen is screen
+            assert "End of mood." in widget_text(body)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert screen.playing
+            await pilot.press("q")
+            await pilot.pause(0.15)
+            assert not isinstance(app.screen, ExploreScreen)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.skipif(not SOUL_AVAILABLE, reason="soul-cli is not installed")
+def test_soul_inline_tags_render_as_prose_without_error() -> None:
+    explore = build_explore_graph(
+        {
+            "a": (
+                "Before [fade:duration=0.5]this phrase[/fade] after.\n\n"
+                "::: fade duration=5.0\n"
+                "Block line.\n"
+                ":::\n"
+            )
+        },
+        "a",
+    )
+
+    async def scenario() -> None:
+        app = ExploreApp(explore, "a", soul=True)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            screen = app.screen
+            assert isinstance(screen, ExploreScreen)
+            body = screen.query_one("#explore-body", Static)
+            stats = screen.query_one("#explore-stats", Static)
+            assert screen._soul_error is None
+            assert "Before this phrase after." in widget_text(body)
+            assert "Block line." in widget_text(body)
+            assert "soul error" not in widget_text(stats)
+
+            await pilot.press("s")
+            await pilot.pause(0.05)
+            assert screen.playing
+            await pilot.press("space")
+            await pilot.pause(0.15)
+            assert not screen.playing
+            assert screen._soul_error is None
+            assert "Before this phrase after." in widget_text(body)
+            assert "Block line." in widget_text(body)
 
     asyncio.run(scenario())
