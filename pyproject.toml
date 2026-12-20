@@ -22,7 +22,7 @@ dependencies = [
     "typer>=0.9.0",
     "rich>=13.0.0",
     "textual>=0.40.0",
-    "recho-cli>=0.2.0",
+    "recho-cli @ git+https://github.com/oct9bre/recho-cli.git",
 ]
 
 [project.optional-dependencies]

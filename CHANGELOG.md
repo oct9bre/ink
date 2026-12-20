@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- `recho-cli` is installed from `github.com/oct9bre/recho-cli` instead of
+  waiting for a PyPI release, so a fresh Ink install resolves the replay engine
+  automatically.
+
 ### Fixed
 
 - `ink note new` no longer claims a brand-new note already exists. `Storage`

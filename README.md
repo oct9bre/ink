@@ -22,7 +22,8 @@ $ ink log today
 
 ## Install
 
-Requires Python 3.10+.
+Requires Python 3.10+ and `git` (the Recho engine is installed from GitHub
+automatically).
 
 ```bash
 pipx install .
