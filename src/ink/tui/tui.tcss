@@ -14,7 +14,6 @@ Screen {
     padding: 0 1;
     background: #1f2335;
     color: #7a88a8;
-    border-top: solid #414868;
 }
 
 Horizontal {
@@ -22,7 +21,7 @@ Horizontal {
 }
 
 #sidebar {
-    width: 28;
+    width: 32;
     border-right: solid #414868;
     background: #1f2335;
 }
@@ -59,11 +58,18 @@ Horizontal {
     background: #2e3c64;
     color: #e0e6ff;
 }
+.note-body {
+    width: 1fr;
+}
 .note-name {
+    width: 1fr;
     text-style: bold;
+    text-overflow: ellipsis;
 }
 .note-meta {
+    width: 1fr;
     color: #7a88a8;
+    text-overflow: ellipsis;
 }
 
 #tag-panel {
@@ -96,7 +102,6 @@ SidebarHandle:hover {
     padding: 0 2;
     background: #1a1b26;
     color: #7a88a8;
-    border-bottom: solid #24283b;
 }
 #editor {
     height: 1fr;

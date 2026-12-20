@@ -172,7 +172,7 @@ def test_mouse_release_does_not_crash_and_handle_resizes_sidebar(
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             sidebar = app.query_one("#sidebar")
-            assert sidebar.outer_size.width == 28
+            assert sidebar.outer_size.width == 32
 
             # A plain click used to raise AttributeError in App.on_mouse_up,
             # because Textual 8 has no App.release_mouse().
@@ -262,6 +262,9 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             assert "~/.ink/notes" in top
             assert "● saved" in top
             assert widget_text(app.query_one("#note-title", Label)) == "hydro.md"
+            assert app.query_one("#note-title", Label).size.height == 1
+            assert app.query_one("#bottombar", Static).size.height == 1
+            assert "[^Q] Quit" in widget_text(app.query_one("#bottombar", Static))
 
             right = widget_text(app.query_one("#right-content", Static))
             assert "QUICK METADATA" in right
