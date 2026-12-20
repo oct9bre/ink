@@ -65,24 +65,34 @@ Logs live in `~/.ink/logs/logging.txt`, one timestamped line each:
 ink tui
 ```
 
-A Textual writing space: the sidebar lists your notes (newest first), and the
-editor records how each note is written using the `recho-cli` engine. Every
-edit becomes an event with its position and timing, stored beside the note as
-`<slug>.story`. Replay shows the note being written again — the pauses
-included.
+A Textual writing space with three panes:
+
+- **Sidebar** — notes newest first with their time and tags, a search box
+  (`Ctrl+F`) that filters by title, content and tags, and a tag summary.
+  Tags are `#hashtags` in note text; headings and code are ignored.
+- **Editor** — the `TextArea`, with the note's filename above it. Every edit
+  is recorded through the `recho-cli` engine as an event with its position
+  and timing, stored beside the note as `<slug>.story`. Replay shows the
+  note being written again — the pauses included.
+- **Context** — created/modified dates and word count, notes referenced by
+  `[[wikilinks]]` or local `.md` links (marked missing if unresolved), and a
+  Markdown heading outline. Hidden below 110 columns.
+
+The top bar shows the notes directory and whether the current note is saved
+or edited. Switching notes or quitting saves unsaved changes. If a note was
+edited outside Ink and no longer matches its recording, the next session
+starts a fresh recording from the current text rather than replaying something
+that never happened.
 
 | Key | Action |
 | --- | --- |
 | `Ctrl+N` | New note (title prompt) |
+| `Ctrl+F` | Focus the note search; `Esc` clears, then returns to the editor |
 | `Ctrl+S` | Save the note and its `.story` sidecar |
 | `Ctrl+R` | Replay how the current note was written |
 | `Ctrl+P` | Command palette |
 | `Ctrl+B` | Toggle the sidebar |
-
-Switching notes or quitting saves unsaved changes. If a note was edited
-outside Ink and no longer matches its recording, the next session starts a
-fresh recording from the current text rather than replaying something that
-never happened.
+| `Ctrl+Q` | Quit (saving unsaved changes) |
 
 Replay keys: `Space` pause/resume, `←`/`→` seek ten events, `r` restart,
 `q`/`Esc` close. It needs an interactive terminal and refuses to start when

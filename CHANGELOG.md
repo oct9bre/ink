@@ -34,6 +34,12 @@
 
 ### Added
 
+- The TUI is now a three-pane writing space: a sidebar with search, per-note
+  time/tags and a tag summary; the `TextArea` editor under the note's filename;
+  and a context pane with created/modified dates, word count, `[[wikilink]]`
+  links and a Markdown outline. The right pane hides below 110 columns. A top
+  bar shows the notes path and saved/edited state; `Ctrl+F` searches notes by
+  title, content or tag and `Ctrl+Q` quits.
 - The Textual TUI is now a real writing space: sidebar of notes, `TextArea`
   editor, new-note prompt, command palette, save on `Ctrl+S` and on exit.
   Edits are recorded through `recho-cli` as position-aware events in a
@@ -44,7 +50,7 @@
 - `ink note replay TITLE`.
 - `python -m ink` entry point.
 - Real tests for config, storage, models, utils, rendering, editor, the
-  recording bridge, the TUI and the CLI (64 tests).
+  recording bridge, the TUI and the CLI (72 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

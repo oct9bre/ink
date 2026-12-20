@@ -2,12 +2,23 @@ Screen {
     background: #1a1b26;
     color: #c0caf5;
 }
-Header {
-    background: #24283b;
-    color: #7aa2f7;
+
+#topbar {
+    height: 1;
+    padding: 0 1;
+    background: #1f2335;
+    color: #c0caf5;
 }
-Footer {
-    background: #24283b;
+#bottombar {
+    height: 1;
+    padding: 0 1;
+    background: #1f2335;
+    color: #7a88a8;
+    border-top: solid #414868;
+}
+
+Horizontal {
+    height: 1fr;
 }
 
 #sidebar {
@@ -18,6 +29,52 @@ Footer {
 #sidebar.-hidden {
     display: none;
 }
+.panel-title {
+    height: 1;
+    padding: 0 1;
+    color: #7aa2f7;
+    text-style: bold;
+}
+
+#note-search {
+    height: 1;
+    border: none;
+    padding: 0 1;
+    background: #24283b;
+    color: #c0caf5;
+}
+#note-search:focus {
+    background: #2e3c64;
+}
+
+#note-list {
+    height: 1fr;
+    background: #1f2335;
+}
+#note-list > ListItem {
+    height: 2;
+    padding: 0 1;
+}
+#note-list > ListItem.-highlight {
+    background: #2e3c64;
+    color: #e0e6ff;
+}
+.note-name {
+    text-style: bold;
+}
+.note-meta {
+    color: #7a88a8;
+}
+
+#tag-panel {
+    height: auto;
+    max-height: 8;
+    margin-top: 1;
+    padding: 0 1;
+    border-top: solid #414868;
+    background: #1f2335;
+}
+
 SidebarHandle.-hidden {
     display: none;
 }
@@ -30,21 +87,16 @@ SidebarHandle:hover {
     background: #7aa2f7;
 }
 
-#note-list {
-    height: 1fr;
-    background: #1f2335;
-}
-#note-list > ListItem {
-    padding: 0 1;
-}
-#note-list > ListItem.--highlight {
-    background: #2e3c64;
-    color: #e0e6ff;
-}
-
 #work_area {
     width: 1fr;
     background: #1a1b26;
+}
+#note-title {
+    height: 1;
+    padding: 0 2;
+    background: #1a1b26;
+    color: #7a88a8;
+    border-bottom: solid #24283b;
 }
 #editor {
     height: 1fr;
@@ -52,11 +104,16 @@ SidebarHandle:hover {
     color: #c0caf5;
     border: none;
 }
-#status {
-    height: 1;
+
+#right-panel {
+    width: 36;
     padding: 0 1;
+    border-left: solid #414868;
     background: #1f2335;
-    color: #7a88a8;
+}
+#right-content {
+    height: 1fr;
+    background: #1f2335;
 }
 
 CommandPalette {

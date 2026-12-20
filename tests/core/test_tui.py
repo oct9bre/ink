@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 from recho import ActionType, EchoEvent, Story, StoryHeader, StoryStorage
 from textual.events import MouseMove
-from textual.widgets import ListView, TextArea
+from textual.widgets import Input, Label, ListView, Static, TextArea
 
 from ink.tui.app import CommandPalette, InkTUI, NewNoteScreen, SidebarHandle
 from ink.tui.replay import ReplayScreen
@@ -17,6 +18,17 @@ def write_note(home: Path, name: str, text: str) -> Path:
     path = notes / name
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def write_note_at(home: Path, name: str, text: str, mtime: float) -> Path:
+    path = write_note(home, name, text)
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def widget_text(widget: Static | Label) -> str:
+    content = widget.content
+    return content.plain if hasattr(content, "plain") else str(content)
 
 
 def test_sidebar_lists_notes_and_opens_the_newest(ink_home: Path) -> None:
@@ -222,5 +234,120 @@ def test_replay_pauses_resumes_seeks_and_finishes(ink_home: Path) -> None:
             await pilot.press("q")
             await pilot.pause(0.1)
             assert not isinstance(app.screen, ReplayScreen)
+
+    asyncio.run(scenario())
+
+
+def test_three_pane_layout_shows_metadata_links_outline_and_tags(
+    ink_home: Path,
+) -> None:
+    base = 1_700_000_000.0
+    write_note_at(ink_home, "basin-map.md", "Map #hydrology", base)
+    hydro = write_note_at(
+        ink_home,
+        "hydro.md",
+        "# Hydro\n## Method\nSee [[basin-map]] and [[missing]].\n"
+        "Tags #hydrology #pfe\n",
+        base + 100,
+    )
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            assert app.current_path == hydro
+
+            top = widget_text(app.query_one("#topbar", Static))
+            assert "ink v" in top
+            assert "~/.ink/notes" in top
+            assert "● saved" in top
+            assert widget_text(app.query_one("#note-title", Label)) == "hydro.md"
+
+            right = widget_text(app.query_one("#right-content", Static))
+            assert "QUICK METADATA" in right
+            assert "Words" in right
+            assert "LINKED NOTES" in right
+            assert "◆ hydro" in right
+            assert "basin-map" in right
+            assert "missing (missing)" in right
+            assert "OUTLINE" in right
+            assert "# Hydro" in right
+            assert "## Method" in right
+
+            tags = widget_text(app.query_one("#tag-panel", Static))
+            assert "#hydrology" in tags
+            assert "#pfe" in tags
+            assert app.query_one("#right-panel").display
+
+            list_view = app.query_one("#note-list", ListView)
+            assert len(list_view.children) == 2
+            metas = [
+                widget_text(label)
+                for label in list_view.query(".note-meta")
+            ]
+            assert any("#hydrology" in meta for meta in metas)
+
+            await pilot.press("!")
+            await pilot.pause()
+            assert "● edited" in widget_text(app.query_one("#topbar", Static))
+            await pilot.press("ctrl+s")
+            await pilot.pause()
+            assert "● saved" in widget_text(app.query_one("#topbar", Static))
+
+    asyncio.run(scenario())
+
+
+def test_search_filters_notes_and_clears_on_escape(ink_home: Path) -> None:
+    base = 1_700_000_000.0
+    alpha = write_note_at(ink_home, "alpha.md", "apples #fruit", base)
+    beta = write_note_at(ink_home, "beta.md", "bananas #fruit", base + 100)
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 40)) as pilot:
+            await pilot.pause()
+            assert app.current_path == beta
+
+            await pilot.press("ctrl+f")
+            await pilot.pause()
+            search = app.query_one("#note-search", Input)
+            assert app.focused is search
+
+            await pilot.press("a", "p", "p", "l")
+            await pilot.pause()
+            assert app.visible_notes == [alpha]
+            assert len(app.query_one("#note-list", ListView).children) == 1
+
+            await pilot.press("enter")
+            await pilot.pause()
+            assert app.current_path == alpha
+            assert app.query_one("#editor", TextArea).text == "apples #fruit"
+
+            await pilot.press("ctrl+f")
+            await pilot.press("z", "z", "z")
+            await pilot.pause()
+            assert app.visible_notes == []
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert search.value == ""
+            assert app.visible_notes == [beta, alpha]
+            assert app.focused is search
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert app.focused is app.query_one("#editor", TextArea)
+
+    asyncio.run(scenario())
+
+
+def test_right_panel_hides_on_narrow_terminal(ink_home: Path) -> None:
+    write_note(ink_home, "note.md", "text")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            assert not app.query_one("#right-panel").display
 
     asyncio.run(scenario())
