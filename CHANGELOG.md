@@ -34,6 +34,11 @@
 
 ### Added
 
+- Rich colour across the TUI: badge-style top-bar status pills, per-tag chip
+  colours in the sidebar and tag panel, level-coloured outline entries,
+  coloured metadata/links, colour-coded footer key badges, and a custom
+  `TextAreaTheme` with Markdown highlighting for headings, tags, links,
+  tasks, code and emphasis (plus a colourful cursor/selection).
 - The TUI is now a three-pane writing space: a sidebar with search, per-note
   time/tags and a tag summary; the `TextArea` editor under the note's filename;
   and a context pane with created/modified dates, word count, `[[wikilink]]`
@@ -50,7 +55,7 @@
 - `ink note replay TITLE`.
 - `python -m ink` entry point.
 - Real tests for config, storage, models, utils, rendering, editor, the
-  recording bridge, the TUI and the CLI (72 tests).
+  recording bridge, the TUI and the CLI (74 tests).
 - README, MIT LICENSE, ruff and dev extras.
 
 ## v0.2.0

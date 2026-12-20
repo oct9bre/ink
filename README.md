@@ -70,19 +70,24 @@ A Textual writing space with three panes:
 - **Sidebar** — notes newest first with their time and tags, a search box
   (`Ctrl+F`) that filters by title, content and tags, and a tag summary.
   Tags are `#hashtags` in note text; headings and code are ignored.
-- **Editor** — the `TextArea`, with the note's filename above it. Every edit
-  is recorded through the `recho-cli` engine as an event with its position
-  and timing, stored beside the note as `<slug>.story`. Replay shows the
-  note being written again — the pauses included.
+- **Editor** — the `MarkdownTextArea`, with the note's filename above it.
+  Markdown headings, `#tags`, `[[wikilinks]]`, links, task markers, inline
+  code and emphasis are colour-highlighted through a custom `TextAreaTheme`;
+  the theme also colours the cursor, current line, selection and brackets.
+  Every edit is recorded through the `recho-cli` engine as an event with its
+  position and timing, stored beside the note as `<slug>.story`. Replay shows
+  the note being written again — the pauses included.
 - **Context** — created/modified dates and word count, notes referenced by
   `[[wikilinks]]` or local `.md` links (marked missing if unresolved), and a
   Markdown heading outline. Hidden below 110 columns.
 
 The top bar shows the notes directory and whether the current note is saved
-or edited. Switching notes or quitting saves unsaved changes. If a note was
-edited outside Ink and no longer matches its recording, the next session
-starts a fresh recording from the current text rather than replaying something
-that never happened.
+or edited. Colours come from Rich text and Textual CSS: badge-style status
+pills, per-tag colours in the sidebar and tag panel, level-coloured outline
+entries, and coloured key hints in the footer. Switching notes or quitting
+saves unsaved changes. If a note was edited outside Ink and no longer matches
+its recording, the next session starts a fresh recording from the current
+text rather than replaying something that never happened.
 
 | Key | Action |
 | --- | --- |

@@ -6,13 +6,13 @@ Screen {
 #topbar {
     height: 1;
     padding: 0 1;
-    background: #1f2335;
+    background: #24283b;
     color: #c0caf5;
 }
 #bottombar {
     height: 1;
     padding: 0 1;
-    background: #1f2335;
+    background: #24283b;
     color: #7a88a8;
 }
 
@@ -22,7 +22,7 @@ Horizontal {
 
 #sidebar {
     width: 32;
-    border-right: solid #414868;
+    border-right: solid #7aa2f7;
     background: #1f2335;
 }
 #sidebar.-hidden {
@@ -39,11 +39,12 @@ Horizontal {
     height: 1;
     border: none;
     padding: 0 1;
-    background: #24283b;
+    background: #16161e;
     color: #c0caf5;
 }
 #note-search:focus {
     background: #2e3c64;
+    color: #7dcfff;
 }
 
 #note-list {
@@ -53,21 +54,27 @@ Horizontal {
 #note-list > ListItem {
     height: 2;
     padding: 0 1;
+    background: #1f2335;
 }
 #note-list > ListItem.-highlight {
-    background: #2e3c64;
-    color: #e0e6ff;
+    background: #3d59a1;
+    color: #ffffff;
 }
 .note-body {
     width: 1fr;
 }
 .note-name {
     width: 1fr;
+    color: #c0caf5;
     text-style: bold;
     text-overflow: ellipsis;
 }
+#note-list > ListItem.-highlight .note-name {
+    color: #ffffff;
+}
 .note-meta {
     width: 1fr;
+    height: 1;
     color: #7a88a8;
     text-overflow: ellipsis;
 }
@@ -77,7 +84,7 @@ Horizontal {
     max-height: 8;
     margin-top: 1;
     padding: 0 1;
-    border-top: solid #414868;
+    border-top: solid #bb9af7;
     background: #1f2335;
 }
 
@@ -86,11 +93,12 @@ SidebarHandle.-hidden {
 }
 SidebarHandle {
     width: 1;
-    background: #414868;
-    color: #7aa2f7;
+    background: #3d59a1;
+    color: #7dcfff;
 }
 SidebarHandle:hover {
     background: #7aa2f7;
+    color: #1a1b26;
 }
 
 #work_area {
@@ -100,8 +108,8 @@ SidebarHandle:hover {
 #note-title {
     height: 1;
     padding: 0 2;
-    background: #1a1b26;
-    color: #7a88a8;
+    background: #24283b;
+    color: #c0caf5;
 }
 #editor {
     height: 1fr;
@@ -113,7 +121,7 @@ SidebarHandle:hover {
 #right-panel {
     width: 36;
     padding: 0 1;
-    border-left: solid #414868;
+    border-left: solid #bb9af7;
     background: #1f2335;
 }
 #right-content {
@@ -129,12 +137,16 @@ CommandPalette {
     height: auto;
     max-height: 70%;
     background: #1f2335;
-    border: solid #7aa2f7;
+    border: solid #bb9af7;
     padding: 1;
 }
 #palette-list {
     height: auto;
     background: #1f2335;
+}
+#palette-list > ListItem.-highlight {
+    background: #3d59a1;
+    color: #ffffff;
 }
 
 NewNoteScreen {
@@ -144,7 +156,7 @@ NewNoteScreen {
     width: 50%;
     height: auto;
     background: #1f2335;
-    border: solid #7aa2f7;
+    border: solid #9ece6a;
     padding: 1 2;
 }
 #new-note-title {
@@ -157,11 +169,11 @@ NewNoteScreen {
 #replay-meta {
     height: 1;
     padding: 0 1;
-    background: #1f2335;
-    color: #7aa2f7;
+    background: #24283b;
+    color: #7dcfff;
 }
 #replay-text {
     height: 1fr;
     padding: 1 2;
-    background: #1a1b26;
+    background: #16161e;
 }

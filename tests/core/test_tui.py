@@ -261,7 +261,11 @@ def test_three_pane_layout_shows_metadata_links_outline_and_tags(
             assert "ink v" in top
             assert "~/.ink/notes" in top
             assert "● saved" in top
-            assert widget_text(app.query_one("#note-title", Label)) == "hydro.md"
+            top_static = app.query_one("#topbar", Static)
+            assert any(" on " in str(span.style) for span in top_static.content.spans)
+            editor = app.query_one("#editor", TextArea)
+            assert editor.theme == "ink"
+            assert "hydro.md" in widget_text(app.query_one("#note-title", Label))
             assert app.query_one("#note-title", Label).size.height == 1
             assert app.query_one("#bottombar", Static).size.height == 1
             assert "[^Q] Quit" in widget_text(app.query_one("#bottombar", Static))
