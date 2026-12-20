@@ -27,3 +27,9 @@ def test_fzf_preview_points_at_the_notes_directory(tmp_path: Path) -> None:
     preview = options[options.index("--preview") + 1]
     assert str(tmp_path) in preview
     assert "glow" in preview
+
+
+def test_fzf_prompt_uses_the_quiet_ink_voice(tmp_path: Path) -> None:
+    options = fzf_options(tmp_path)
+
+    assert options[options.index("--prompt") + 1] == "▸ Select note: "

@@ -44,7 +44,7 @@ def fzf_options(notes_dir: Path) -> list[str]:
         "--border",
         "rounded",
         "--prompt",
-        "📝 Select Note: ",
+        "▸ Select note: ",
         "--preview",
         preview,
     ]

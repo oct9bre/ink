@@ -14,8 +14,11 @@ from typing import Annotated
 
 import typer
 
+from .core.render import display_error, style_typer_help
 from .core.terminal import is_interactive
 from .core.version import ink_version
+
+style_typer_help()
 
 app = typer.Typer(
     name="ink",
@@ -165,7 +168,7 @@ def log_command(
         list_logs()
     elif action == "search":
         if not rest:
-            typer.echo("Error: `ink log search` needs a query.", err=True)
+            display_error("`ink log search` needs a query.")
             raise typer.Exit(code=2)
         from .log.commands.show import search_logs
 
@@ -189,7 +192,7 @@ def _launch_tui(note: Path | None = None) -> None:
 def tui():
     """Launch the interactive TUI."""
     if not is_interactive():
-        typer.echo("Error: `ink tui` needs an interactive terminal.", err=True)
+        display_error("`ink tui` needs an interactive terminal.")
         raise typer.Exit(code=1)
 
     _launch_tui()

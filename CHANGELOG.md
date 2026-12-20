@@ -4,6 +4,13 @@
 
 ### Changed
 
+- CLI output now shares the TUI's palette: `note list` and `note read` render
+  as quiet rounded cards, Markdown headings, emphasis, inline code and code
+  blocks use the editor's colours, log timestamps are muted metadata, errors
+  and confirmations use `✗`/`✓`, and Typer's help and error panels use the same
+  borders and accents. Paths under `$HOME` show as `~`, and the `fzf` picker
+  prompt drops its emoji for the same glyph. Screenshots of the CLI and TUI
+  live in `docs/screenshots/`.
 - Bare `ink` opens the TUI on an interactive terminal and prints help when
   piped. `ink tui` still launches the TUI explicitly.
 - `ink note new` and `ink note edit` resolve `$VISUAL`, then `$EDITOR`, and

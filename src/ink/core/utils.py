@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import datetime
+from pathlib import Path
 
 
 def slugify(text: str) -> str:
@@ -64,6 +65,17 @@ def decode_log_line(line: str) -> str:
     if not sep:
         return line
     return f"{prefix}{sep}{unescape_log_content(content)}"
+
+
+def display_path(path: Path) -> str:
+    """Show a path relative to the user's home as ``~``."""
+    home = str(Path.home())
+    text = str(path)
+    if text == home:
+        return "~"
+    if text.startswith(home + "/"):
+        return "~" + text[len(home) :]
+    return text
 
 
 def safe_terminal_text(text: str) -> str:

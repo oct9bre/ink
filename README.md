@@ -20,6 +20,17 @@ $ ink log today
 
 `ink --version` prints the installed version.
 
+## Screenshots
+
+![Ink CLI](docs/screenshots/cli.png)
+
+![Ink TUI](docs/screenshots/tui.png)
+
+The CLI shares the TUI's palette and cards: `note list` and `note read` are
+quiet rounded cards, Markdown keeps the editor's heading, emphasis and code
+colours, log timestamps are muted metadata, errors and confirmations use
+`✗`/`✓`, and `--help` uses the same borders and accents.
+
 ## Install
 
 Requires Python 3.10+ and `git` (Ink installs the Recho engine from GitHub
@@ -74,7 +85,7 @@ With an interactive terminal, `ink` opens the TUI. When piped, it prints help.
 ink note new "Meeting Notes"     # create and open in $EDITOR (or Ink)
 ink note edit "Meeting Notes"    # open an existing note
 ink note read "Meeting Notes"    # render it in the terminal
-ink note list                    # every note, as a table
+ink note list                    # every note, as a quiet card
 ink note delete "Meeting Notes"  # asks first; --yes/--no prompt bypass
 ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed

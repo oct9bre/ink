@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
 from ink.core.utils import (
     decode_log_line,
+    display_path,
     escape_log_content,
     log_parser,
     safe_terminal_text,
@@ -61,3 +63,13 @@ class TestLogFidelity:
         assert safe_terminal_text("a\tb") == "a\tb"
         assert safe_terminal_text("a\x1b[31mb") == "a\\x1b[31mb"
         assert safe_terminal_text("a\nb") == "a\\nb"
+
+
+def test_display_path_shortens_home(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    assert display_path(tmp_path / "notes" / "a.md") == "~/notes/a.md"
+
+
+def test_display_path_leaves_other_paths_alone(tmp_path: Path) -> None:
+    assert display_path(tmp_path) == str(tmp_path)

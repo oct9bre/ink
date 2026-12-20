@@ -17,9 +17,11 @@ from textual.widgets import TextArea
 
 from .theme import (
     BLUE,
+    CODE_BG,
     CYAN,
     DIM,
     FAINT,
+    GOLD,
     GREEN,
     MAGENTA,
     ORANGE,
@@ -57,9 +59,9 @@ MARKDOWN_STYLES: dict[str, Style] = {
     "md.h4": Style(bold=True, color=GREEN),
     "md.h5": Style(bold=True, color=YELLOW),
     "md.h6": Style(bold=True, color=ORANGE),
-    "md.bold": Style(bold=True, color="#e8b27a"),
+    "md.bold": Style(bold=True, color=GOLD),
     "md.italic": Style(italic=True, color=MAGENTA),
-    "md.code": Style(color=GREEN, bgcolor="#18202e"),
+    "md.code": Style(color=GREEN, bgcolor=CODE_BG),
     "md.codeblock": Style(color=TEAL),
     "md.fence": Style(color=FAINT),
     "md.link": Style(color=CYAN, underline=True),
