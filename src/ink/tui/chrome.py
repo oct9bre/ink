@@ -8,7 +8,7 @@ from rich.text import Text
 
 from ..core.utils import display_path
 from ..core.version import ink_version
-from .theme import DIM, GREEN, KEY, MAGENTA, SELECTION_BG, TEXT_BRIGHT
+from .theme import CYAN, DIM, GREEN, KEY, MAGENTA, SELECTION_BG, TEXT_BRIGHT
 
 __all__ = [
     "EXPLORE_BADGE_STYLE",
@@ -19,6 +19,7 @@ __all__ = [
     "KEYCAP_KEY_BG",
     "NORMAL_BADGE_STYLE",
     "REPLAY_BADGE_STYLE",
+    "SHARED_BADGE_STYLE",
     "display_path",
     "fitted_key_hints",
     "hint_bar",
@@ -39,6 +40,7 @@ KEYCAP_BORDER_RIGHT = "▕"
 NORMAL_BADGE_STYLE = f"bold {TEXT_BRIGHT} on {SELECTION_BG}"
 REPLAY_BADGE_STYLE = f"bold {GREEN} on #1d2b20"
 EXPLORE_BADGE_STYLE = f"bold {MAGENTA} on #291f3c"
+SHARED_BADGE_STYLE = f"bold {CYAN} on #16283a"
 
 
 def hint_bar(hints: Iterable[tuple[str, str]]) -> Text:

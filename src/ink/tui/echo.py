@@ -13,10 +13,11 @@ text so the replay is never a lie.
 from __future__ import annotations
 
 import difflib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from recho import Recorder, Story, StoryStorage
+from recho import Recorder, Story
 
 from ..core.storage import atomic_write
 
@@ -52,6 +53,120 @@ def record_change(recorder: Recorder, new: str) -> None:
                 recorder.paste(added, position=i1)
 
 
+def record_change_for(recorder: Recorder, new: str, actor: str) -> None:
+    """Like :func:`record_change`, stamping this turn's events with ``actor``.
+
+    Recho's data classes are plain Python objects, so the extra attribute is
+    kept by Ink's story writer and ignored by readers that do not know it.
+    """
+    start = len(recorder.events)
+    record_change(recorder, new)
+    if not actor:
+        return
+    for event in recorder.events[start:]:
+        event.actor = actor
+
+
+def _story_payload(story: Story) -> dict:
+    data = story.to_dict()
+    authors = getattr(story.header, "authors", None)
+    if authors:
+        data["header"]["authors"] = [str(name) for name in authors]
+    for event, item in zip(story.events, data["events"]):
+        actor = getattr(event, "actor", None)
+        if actor:
+            item["actor"] = str(actor)
+    return data
+
+
+def save_story(story: Story, path: Path) -> None:
+    """Write a story as JSON, keeping Ink's two-author fields when present."""
+    payload = _story_payload(story)
+
+    def write(temp_path: Path) -> None:
+        temp_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(path, write, suffix=path.suffix)
+
+
+def hydrate_story(path: Path, data: dict) -> Story:
+    """Build a Recho story and attach the optional authorship metadata."""
+    story = Story.from_dict(data)
+    header_data = data.get("header", {})
+    if isinstance(header_data, dict):
+        raw_authors = header_data.get("authors")
+        if isinstance(raw_authors, list):
+            authors = [
+                name.strip()
+                for name in raw_authors
+                if isinstance(name, str) and name.strip()
+            ]
+            if authors:
+                story.header.authors = authors
+    raw_events = data.get("events", [])
+    if isinstance(raw_events, list):
+        for event, item in zip(story.events, raw_events):
+            if isinstance(item, dict):
+                actor = item.get("actor")
+                if isinstance(actor, str) and actor.strip():
+                    event.actor = actor.strip()
+    return story
+
+
+def load_story(path: Path) -> Story:
+    """Load a story, preserving Ink's optional two-author metadata."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Not a story file: {path}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Not a story file: {path}")  # noqa: TRY004
+    return hydrate_story(path, data)
+
+
+def story_authors(story: Story) -> list[str]:
+    """Everyone whose hand appears in the story, in first-seen order."""
+    writers: list[str] = []
+    for name in getattr(story.header, "authors", None) or []:
+        if name and name not in writers:
+            writers.append(name)
+    author = story.header.author
+    if author and author not in writers:
+        writers.insert(0, author)
+    for event in story.events:
+        actor = getattr(event, "actor", None)
+        if actor and actor not in writers:
+            writers.append(actor)
+    return writers
+
+
+def event_actor(story: Story, index: int) -> str:
+    """The writer behind event ``index``, falling back to the header author."""
+    if not 0 <= index < len(story.events):
+        return ""
+    event = story.events[index]
+    actor = getattr(event, "actor", None)
+    if isinstance(actor, str) and actor:
+        return actor
+    return story.header.author or ""
+
+
+def remember_authors(story: Story, *names: str) -> None:
+    """Record every writer named in ``names`` on the story header."""
+    current = list(getattr(story.header, "authors", None) or [])
+    for name in names:
+        cleaned = (name or "").strip()
+        if cleaned and cleaned not in current:
+            current.append(cleaned)
+    if current:
+        story.header.authors = current
+
+
 @dataclass
 class Session:
     """One note being edited, with its recorder and any existing story."""
@@ -68,7 +183,7 @@ def open_session(note_path: Path) -> Session:
     path = story_path_for(note_path)
     if path.exists():
         try:
-            story = StoryStorage.load(path)
+            story = load_story(path)
         except (ValueError, OSError):
             story = None
 
@@ -83,12 +198,10 @@ def open_session(note_path: Path) -> Session:
 def save_session(session: Session) -> Story:
     """Write the story sidecar; the recorder keeps the story's creation time."""
     story = session.recorder.finalize()
+    if session.story is not None:
+        for name in story_authors(session.story):
+            remember_authors(story, name)
     path = story_path_for(session.note_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(
-        path,
-        lambda temp_path: StoryStorage.save(story, temp_path),
-        suffix=path.suffix,
-    )
+    save_story(story, path)
     session.story = story
     return story

@@ -401,3 +401,53 @@ def test_explore_footer_matches_normal_layout_with_purple_accent(
             assert "Q Back" in narrow
 
     asyncio.run(scenario())
+
+
+def test_replay_names_both_authors_and_colours_whose_hand_moved(
+    ink_home: Path,
+) -> None:
+    from recho import Recorder
+
+    from ink.tui.echo import record_change_for, remember_authors
+    from ink.tui.replay import author_color
+
+    note = write_note_at(ink_home, "shared.md", "Dear old friend", 1_700_000_000.0)
+    recorder = Recorder(
+        title="shared", buffer="Dear old friend", initial_text="Dear old friend"
+    )
+    record_change_for(recorder, "Dear old friend,", "Hans")
+    record_change_for(recorder, "Dear old friend, again", "Amina")
+    story = recorder.finalize()
+    remember_authors(story, "Hans", "Amina")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 36)) as pilot:
+            await pilot.pause()
+            app.push_screen(ReplayScreen(note, story))
+            await pilot.pause(0.3)
+            screen = app.screen
+            assert isinstance(screen, ReplayScreen)
+
+            title = screen.query_one("#replay-title", Static).content
+            assert "with Hans & Amina" in title.plain
+            for name in ("Hans", "Amina"):
+                start = title.plain.index(name)
+                assert any(
+                    span.start <= start < span.end
+                    and author_color(name, ["Hans", "Amina"]) in str(span.style)
+                    for span in title.spans
+                )
+
+            right = screen.query_one("#status-right", Static).content
+            assert "Amina" in right.plain
+            assert any(
+                right.plain[span.start : span.end] == "Amina"
+                and author_color("Amina", ["Hans", "Amina"]) in str(span.style)
+                for span in right.spans
+            )
+
+            await pilot.press("q")
+            await pilot.pause(0.1)
+
+    asyncio.run(scenario())

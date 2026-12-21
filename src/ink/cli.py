@@ -206,6 +206,137 @@ def explore(
     run_explore(notes_dir, start.stem)
 
 
+# --- shared rooms ---
+
+
+def _launch_shared_tui(
+    *,
+    note: Path | None = None,
+    port: int | None = None,
+    bind: str = "0.0.0.0",
+    name: str | None = None,
+    join: str | None = None,
+) -> None:
+    from .tui.app import launch_shared
+
+    launch_shared(note=note, port=port, bind=bind, name=name, join=join)
+
+
+@app.command("share")
+def share_command(
+    title: Annotated[
+        str,
+        typer.Argument(help="Title or path of the note to share."),
+    ],
+    port: Annotated[
+        int | None,
+        typer.Option(
+            "--port",
+            "-p",
+            min=1,
+            max=65535,
+            help="Port to listen on (default 4747 for Pulse's standalone page).",
+        ),
+    ] = None,
+    bind: Annotated[
+        str,
+        typer.Option(
+            "--bind",
+            help="Address to listen on (default 0.0.0.0, your local network).",
+        ),
+    ] = "0.0.0.0",
+    name: Annotated[
+        str | None,
+        typer.Option(
+            "--name",
+            "-n",
+            help="Name shown beside your cursor (defaults to your OS username).",
+        ),
+    ] = None,
+) -> None:
+    """Open one note as a shared room for two writers."""
+    from .core.config import Config
+    from .core.share import (
+        ShareError,
+        pulse_module_available,
+        resolve_share_note,
+        run_pulse_host,
+    )
+
+    try:
+        note = resolve_share_note(
+            title,
+            home=Path.home(),
+            cwd=Path.cwd(),
+            notes_dir=Config("notes").path,
+        )
+    except ShareError as exc:
+        display_error(str(exc))
+        raise typer.Exit(code=1) from None
+
+    if not is_interactive():
+        display_error("`ink share` needs an interactive terminal.")
+        raise typer.Exit(code=1)
+
+    if pulse_module_available():
+        _launch_shared_tui(note=note, port=port, bind=bind, name=name)
+        return
+
+    try:
+        code = run_pulse_host(note, port=port, bind=bind, name=name)
+    except ShareError as exc:
+        display_error(str(exc))
+        raise typer.Exit(code=1) from None
+    if code:
+        raise typer.Exit(code=code)
+
+
+@app.command("join")
+def join_command(
+    address: Annotated[
+        str,
+        typer.Argument(help="The address from the host's invite line."),
+    ],
+    name: Annotated[
+        str | None,
+        typer.Option(
+            "--name",
+            "-n",
+            help="Name shown beside your cursor (defaults to your OS username).",
+        ),
+    ] = None,
+) -> None:
+    """Join someone's shared note in Ink."""
+    from .core.share import (
+        ShareError,
+        check_reachable,
+        pulse_module_available,
+        run_pulse_join,
+    )
+
+    try:
+        check_reachable(address)
+    except ShareError as exc:
+        display_error(str(exc))
+        raise typer.Exit(code=1) from None
+
+    if not is_interactive():
+        display_error("`ink join` needs an interactive terminal.")
+        raise typer.Exit(code=1)
+
+    if pulse_module_available():
+        _launch_shared_tui(join=address, name=name)
+        return
+
+    try:
+        code = run_pulse_join(address, name=name)
+    except ShareError as exc:
+        display_error(str(exc))
+        raise typer.Exit(code=1) from None
+    if code:
+        raise typer.Exit(code=code)
+
+
 # --- log commands ---
 
 # One flat command, like `logger` or `tail`: text is data, and reading is

@@ -5,13 +5,12 @@ from __future__ import annotations
 import sys
 
 import typer
-from recho import StoryStorage
 
 from ...core.config import Config
 from ...core.models import Note
 from ...core.render import display_error
 from ...core.storage import Storage
-from ...tui.echo import story_path_for
+from ...tui.echo import load_story, story_path_for
 
 
 def replay_note(title: str) -> None:
@@ -32,7 +31,7 @@ def replay_note(title: str) -> None:
         raise typer.Exit(code=1)
 
     try:
-        story = StoryStorage.load(story_path)
+        story = load_story(story_path)
     except (ValueError, OSError) as exc:
         display_error(f"Could not read recording: {exc}")
         raise typer.Exit(code=1) from None

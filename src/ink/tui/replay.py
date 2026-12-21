@@ -32,6 +32,7 @@ from .chrome import (
     keybar_line,
 )
 from .context import format_clock
+from .echo import event_actor, story_authors
 from .highlight import markdown_text
 from .markdown import InkMarkdown
 from .scrollbar import use_ink_scrollbar
@@ -41,12 +42,23 @@ from .theme import (
     DIM,
     FAINT,
     GREEN,
+    MAGENTA,
+    ORANGE,
     TEXT,
     TEXT_BRIGHT,
     YELLOW,
 )
 
 PROGRESS_WIDTH = 28
+AUTHOR_COLORS = (CYAN, MAGENTA, YELLOW, GREEN, ORANGE, BLUE)
+
+
+def author_color(name: str, authors: list[str]) -> str:
+    """A stable accent per writer, assigned by story order first."""
+    if name in authors:
+        return AUTHOR_COLORS[authors.index(name) % len(AUTHOR_COLORS)]
+    index = sum(ord(char) for char in name) % len(AUTHOR_COLORS)
+    return AUTHOR_COLORS[index]
 
 
 def format_time(seconds: float) -> str:
@@ -150,6 +162,14 @@ class ReplayScreen(Screen[None]):
         title = Text()
         title.append("▸ ", style=FAINT)
         title.append(self._title(), style=f"bold {TEXT_BRIGHT}")
+        authors = story_authors(self.story)
+        if authors:
+            title.append("  ·  ", style=FAINT)
+            title.append("with ", style=DIM)
+            for index, name in enumerate(authors):
+                if index:
+                    title.append(" & ", style=DIM)
+                title.append(name, style=f"bold {author_color(name, authors)}")
         return title
 
     def _progress_text(self) -> Text:
@@ -196,7 +216,20 @@ class ReplayScreen(Screen[None]):
         color = self._status_style()
         status.append("● ", style=color)
         status.append(self._status().lower(), style=color)
+        actor = self._current_actor()
+        if actor:
+            authors = story_authors(self.story)
+            status.append("  ·  ", style=FAINT)
+            actor_color = author_color(actor, authors)
+            status.append("● ", style=actor_color)
+            status.append(actor, style=actor_color)
         return status
+
+    def _current_actor(self) -> str:
+        """The writer behind the event most recently applied."""
+        if self.replayer.current_index == 0:
+            return ""
+        return event_actor(self.story, self.replayer.current_index - 1)
 
     def _keybar_summary_text(self) -> Text:
         summary = Text()

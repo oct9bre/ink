@@ -15,6 +15,7 @@ from typing import ClassVar
 from rich.style import Style
 from rich.text import Text
 from textual.binding import Binding
+from textual.strip import Strip
 from textual.widgets import TextArea
 
 from ..core.soul_markup import mask_soul_markup
@@ -168,6 +169,55 @@ class MarkdownTextArea(TextArea):
         # terminal-standard chord.
         Binding("ctrl+shift+c", "copy", "Copy", show=False),
     ]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._remote_cursors: list[tuple[int, int, str, bool]] = []
+
+    def set_remote_cursors(
+        self, cursors: list[tuple[int, int, str, bool]]
+    ) -> None:
+        """Draw other writers' cursors at ``(row, column, colour, veiled)``.
+
+        The marker is painted over the character cell under the cursor rather
+        than inserted into the text, so both screens still hold one shared
+        buffer and no phantom characters leak into a copy or save.
+        """
+        if cursors == self._remote_cursors:
+            return
+        self._remote_cursors = list(cursors)
+        cache = getattr(self, "_line_cache", None)
+        if cache is not None:
+            cache.clear()
+        self.refresh()
+
+    def render_line(self, y: int) -> Strip:
+        strip = super().render_line(y)
+        if not self._remote_cursors:
+            return strip
+        scroll_x, scroll_y = self.scroll_offset
+        absolute_y = scroll_y + y
+        gutter_width = self.gutter_width if self.show_line_numbers else 0
+        lines = self.text.split("\n")
+        for row, column, color, veiled in self._remote_cursors:
+            row = max(0, min(row, len(lines) - 1))
+            column = max(0, min(column, len(lines[row])))
+            offset = self.wrapped_document.location_to_offset((row, column))
+            x = offset.x + gutter_width
+            if not self.soft_wrap:
+                x -= scroll_x
+            if offset.y != absolute_y or x < 0 or x >= strip.cell_length:
+                continue
+            style = (
+                Style(color=DIM, underline=True)
+                if veiled
+                else Style(color=color, bold=True, underline=True)
+            )
+            left = strip.crop(0, x)
+            cell = strip.crop(x, x + 1).apply_style(style)
+            right = strip.crop(x + 1, strip.cell_length)
+            strip = Strip.join([left, cell, right])
+        return strip
 
     def _build_highlight_map(self) -> None:
         line_cache = getattr(self, "_line_cache", None)

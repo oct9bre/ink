@@ -17,6 +17,9 @@ different:
 - **Vaults** — open an existing folder of Markdown (an Obsidian vault, a study
   folder) in place.
 - **Plain files** — no database and no lock-in; every note is a `.md` file.
+- **Shared rooms** — when `pulse-cli` is installed, open one note as a live
+  room for two writers: each can edit, veil their unfinished words, and the
+  host saves the converged Markdown and a story naming both authors.
 
 ## Quick start
 
@@ -36,8 +39,9 @@ uvx --from git+https://github.com/oct9bre/ink.git ink
 ```
 
 Inside the TUI: `Ctrl+N` new note · `Ctrl+R` replay how it was written ·
-`Ctrl+G` explore its links · `Ctrl+T` rendered preview · `Esc` commands ·
-`F1` help · `Ctrl+C` / `Ctrl+Q` quit.
+`Ctrl+G` explore its links · `Ctrl+T` rendered preview · `F2` share the note
+(or veil/reveal in a room) · `Esc` commands · `F1` help · `Ctrl+C` / `Ctrl+Q`
+quit.
 
 Open a folder you already have instead of `~/.ink/notes`:
 
@@ -240,6 +244,7 @@ right of the status line. Each mode's top-bar label matches its badge colour.
 | `Ctrl+R` | Replay how the current note was written |
 | `Ctrl+T` | Toggle the rendered Markdown preview |
 | `Ctrl+G` | Save and explore the current note's links |
+| `F2` | Share the current note, or veil/reveal your words in a room |
 | `Ctrl+P` | Command palette |
 | `Ctrl+B` | Toggle the sidebar |
 | `F1` | Help overlay with the full key map |
@@ -312,6 +317,45 @@ and live step/visited/Soul state, and the keycap bar shows
 `ink explore` needs an interactive terminal. It exits 1 when the named note or
 the notes directory is missing.
 
+## Shared rooms
+
+If [Pulse](https://github.com/oct9bre/pulse-cli) is installed, Ink can open
+one note as a room where two people write the same Markdown page together.
+Pulse is an optional door: without it Ink works exactly as before, offline,
+and `ink share` / `ink join` say what is missing.
+
+```bash
+ink share "First Thought"            # host the note; prints an invite line
+ink share "First Thought" --name Hans --port 5000 --bind 127.0.0.1
+ink join 192.168.1.20:4747 --name Amina
+```
+
+Inside the TUI, `F2` (or **Share note** in the palette) turns the current note
+into a room after saving it. The top bar shows `shared`, the note's filename,
+who is here in their own accent, and the host's invite line until someone
+joins. Each writer sees the other's cursor as a quiet coloured underline on
+the character they are on — no typing indicators, read receipts, timers or
+scores. Edits are merged live through Pulse's session relay. Markdown stays
+plain throughout; the host saves atomically to the note's own path.
+
+- **Veil** — `F2` in a room hides your edits until you reveal them again. The
+  other writer sees that you are veiled and where your cursor is, not the
+  words in between.
+- **Whose hand** — both writers can edit and veil. Replay for a shared note
+  shows both names in the title and the writer behind each event in the status
+  line, using the optional `authors`/`actor` fields Ink adds to the `.story`
+  sidecar (other readers ignore them).
+- **Guest** — a guest is never told the host's filesystem path and writes
+  nothing to disk; only the host saves. If the host leaves, the guest's
+  editor goes read-only and says `disconnected — this note is not saved here`.
+- **Trust** — rooms are plaintext TCP on your local network with no
+  authentication; share the address only with the person you are writing
+  with.
+
+`ink share` and `ink join` need an interactive terminal. When the `pulse`
+package is importable Ink opens its own room with Pulse's session engine and
+Ink's own chrome; otherwise it falls back to the `pulse` executable's page.
+
 ## Vaults
 
 `ink <dir>` and `ink <vault name>` open an existing directory of Markdown in
@@ -383,8 +427,8 @@ ruff check src tests
 - `1` — missing note or recording, an unknown directory or vault name, a failed
   editor or optional tool, unreadable data, `ink log --grep` matching nothing,
   or a command that needs an interactive terminal (`tui`, `open`,
-  `ink <target>`, `explore`, `note replay`, `note new`, `note edit`,
-  `note select`, or `note delete` without `--yes`)
+  `ink <target>`, `explore`, `share`, `join`, `note replay`, `note new`,
+  `note edit`, `note select`, or `note delete` without `--yes`)
 - `2` — malformed command line, or a log entry over 4096 characters
 - `130` — `ink log --follow` interrupted with Ctrl+C
 

@@ -8,6 +8,7 @@ its ``.story`` sidecar beside it. Replay opens ``ReplayScreen``.
 
 from __future__ import annotations
 
+import difflib
 from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
@@ -28,6 +29,7 @@ from textual.widget import Widget
 from textual.widgets import Input, Label, ListItem, ListView, Static, TextArea
 from textual.widgets.text_area import TextAreaTheme
 
+from ..core import share as share_core
 from ..core.config import Config
 from ..core.models import Note
 from ..core.soul_markup import strip_soul_markup
@@ -35,6 +37,7 @@ from ..core.storage import Storage, atomic_write_text
 from ..core.vault import iter_notes, note_filename, start_note
 from .chrome import (
     NORMAL_BADGE_STYLE,
+    SHARED_BADGE_STYLE,
     display_path,
     fitted_key_hints,
     ink_version,
@@ -53,6 +56,7 @@ from .echo import Session, open_session, record_change, save_session
 from .graph import link_graph
 from .highlight import MARKDOWN_STYLES, MarkdownTextArea
 from .markdown import InkMarkdown, PreviewMarkdown
+from .presence import PresenceRoom
 from .scrollbar import use_ink_scrollbar
 from .theme import (
     BLUE,
@@ -65,6 +69,7 @@ from .theme import (
     KEY,
     MAGENTA,
     ORANGE,
+    RED,
     SELECTION_BG,
     TEXT,
     TEXT_BRIGHT,
@@ -85,6 +90,42 @@ INK_TEXTAREA_THEME = TextAreaTheme(
 )
 
 
+def _index_to_location(text: str, index: int) -> tuple[int, int]:
+    index = max(0, min(index, len(text)))
+    row = text.count("\n", 0, index)
+    line_start = text.rfind("\n", 0, index) + 1
+    return row, index - line_start
+
+
+def _map_index(old: str, new: str, index: int) -> int:
+    """Carry a cursor index across a remote change without jumping to the end."""
+    if old == new:
+        return max(0, min(index, len(new)))
+    matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+    delta = 0
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            if index <= i2:
+                return max(0, min(j1 + (index - i1), len(new)))
+            continue
+        if index < i1:
+            return max(0, min(index + delta, len(new)))
+        if tag == "insert":
+            if index <= i1:
+                return max(0, min(index + delta, len(new)))
+            delta += j2 - j1
+            continue
+        removed = i2 - i1
+        added = j2 - j1
+        if index <= i2:
+            offset = index - i1
+            if tag == "replace":
+                return max(0, min(j1 + min(offset, added), len(new)))
+            return max(0, min(j1, len(new)))
+        delta += added - removed
+    return max(0, min(index + delta, len(new)))
+
+
 class InkInput(Input):
     """Input with copy kept on Ctrl+Shift+C while Ctrl+C quits the app."""
 
@@ -103,6 +144,7 @@ class CommandPalette(ModalScreen[str | None]):
         ("replay", "Replay note"),
         ("preview", "Toggle preview"),
         ("explore", "Explore links"),
+        ("share", "Share note"),
         ("sidebar", "Toggle sidebar"),
         ("help", "Help"),
         ("quit", "Quit"),
@@ -280,6 +322,7 @@ class InkTUI(App):
         Binding("ctrl+g", "explore_note", "Explore"),
         Binding("ctrl+p", "show_palette", "Commands"),
         Binding("f1", "help", "Help"),
+        Binding("f2", "share_key", "Share", show=False),
         Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
         Binding("ctrl+q", "quit", "Quit"),
     ]
@@ -288,6 +331,12 @@ class InkTUI(App):
         self,
         initial_note: Path | None = None,
         root: Path | None = None,
+        *,
+        share_note: Path | None = None,
+        share_port: int | None = None,
+        share_bind: str = "0.0.0.0",
+        share_name: str | None = None,
+        join_address: str | None = None,
     ) -> None:
         use_ink_scrollbar()
         super().__init__()
@@ -306,6 +355,18 @@ class InkTUI(App):
         self._note_text: dict[Path, str] = {}
         self._note_tags: dict[Path, list[str]] = {}
         self._previewing = False
+        self.share_note = share_note
+        self.share_port = share_port
+        self.share_bind = share_bind
+        self.share_name = share_name or share_core.default_writer_name()
+        self.join_address = join_address
+        self.room: PresenceRoom | None = None
+        self._shared_mode = share_note is not None or join_address is not None
+        self._launched_for_share = self._shared_mode
+        self._shared_error: str | None = None
+        self._updating_room = False
+        self._synced_editor_text = ""
+        self._closing_room = False
 
     def get_default_screen(self) -> Screen:
         return InkMainScreen(id="_default")
@@ -352,11 +413,21 @@ class InkTUI(App):
                 yield Static(Text(""), id="status-right")
             yield Static(Text(""), id="keybar")
 
-    def on_mount(self) -> None:
+    async def on_mount(self) -> None:
         editor = self.query_one("#editor", TextArea)
         editor.register_theme(INK_TEXTAREA_THEME)
         editor.theme = "ink"
         self.query_one("#preview", InkMarkdown).display = False
+        if self.join_address is not None or self.share_note is not None:
+            self._enter_shared_layout()
+            if self.join_address is not None:
+                await self._start_guest_room(self.join_address)
+            elif self.share_note is not None:
+                await self._start_shared_note(self.share_note)
+            self.visible_notes = []
+            self._update_chrome()
+            self._update_panel_visibility()
+            return
         if self.notes:
             target = self.notes[0]
             if self.vault_mode:
@@ -500,15 +571,54 @@ class InkTUI(App):
         self._update_footer()
         title = Text()
         title.append("▸ ", style=FAINT)
-        if self.current_path is None:
+        if self._shared_mode:
+            title.append(self._shared_note_name(), style=f"bold {TEXT}")
+        elif self.current_path is None:
             title.append("no note", style=DIM)
         else:
             color = YELLOW if self._is_dirty() else TEXT
             title.append(self.current_path.name, style=f"bold {color}")
         self.query_one("#note-title", Label).update(title)
-        self._update_right_panel()
+        if not self._shared_mode:
+            self._update_right_panel()
+
+    def _shared_topbar_text(self) -> Text:
+        bar = Text()
+        bar.append("✎ ", style=f"bold {BLUE}")
+        bar.append("ink", style=f"bold {BLUE}")
+        bar.append(f" v{ink_version()}", style=DIM)
+        bar.append("   ")
+        bar.append("shared", style=f"bold {CYAN}")
+        bar.append("   ")
+        if self._shared_error is not None:
+            bar.append(self._shared_error, style=f"bold {RED}")
+            return bar
+        bar.append(self._shared_note_name(), style=TEXT)
+        bar.append("   ")
+        if self.room is None or not self.room.connected:
+            bar.append("◦ disconnected", style=f"bold {RED}")
+            return bar
+        others = self.room.others()
+        if others:
+            bar.append("◦ ", style=others[0][1])
+            for index, (participant, color) in enumerate(others):
+                if index:
+                    bar.append(", ", style=DIM)
+                bar.append(participant.name, style=color)
+                if participant.veil:
+                    bar.append(" (veiled)", style=DIM)
+        else:
+            bar.append("◦ waiting", style=DIM)
+        if self.room.veiled:
+            bar.append("   ·   veiled", style=YELLOW)
+        if self.room.invite and not others:
+            bar.append("   ·   ", style=FAINT)
+            bar.append(self.room.invite, style=f"bold {CYAN}")
+        return bar
 
     def _topbar_text(self) -> Text:
+        if self._shared_mode:
+            return self._shared_topbar_text()
         bar = Text()
         bar.append("✎ ", style=f"bold {BLUE}")
         bar.append("ink", style=f"bold {BLUE}")
@@ -533,6 +643,8 @@ class InkTUI(App):
         self.query_one("#status-right", Static).update(self._status_right_text())
 
     def _status_left_text(self) -> Text:
+        if self._shared_mode:
+            return self._shared_status_left_text()
         status = Text()
         path = self.current_path
         if path is None:
@@ -566,6 +678,35 @@ class InkTUI(App):
                 status.append(format_clock(mtime), style=DIM)
         return status
 
+    def _shared_status_left_text(self) -> Text:
+        status = Text()
+        if self._shared_error is not None:
+            status.append("shared room unavailable", style=DIM)
+            return status
+        room = self.room
+        if room is None:
+            status.append("connecting", style=DIM)
+            return status
+        status.append(room.note_name or "shared note", style=TEXT)
+        status.append(" ")
+        status.append("•", style=FAINT)
+        status.append(" ")
+        status.append("shared", style=CYAN)
+        status.append(" ")
+        status.append("•", style=FAINT)
+        status.append(" ")
+        if not room.connected:
+            status.append("disconnected", style=f"bold {RED}")
+            if room.mode == "guest":
+                status.append(" — this note is not saved here", style=DIM)
+        elif room.mode == "guest":
+            status.append("guest", style=DIM)
+        elif room.veiled:
+            status.append("veiled", style=YELLOW)
+        else:
+            status.append("host", style=DIM)
+        return status
+
     def _status_right_text(self) -> Text:
         status = Text()
         line = column = 1
@@ -595,6 +736,8 @@ class InkTUI(App):
         return status
 
     def _keybar_summary_text(self) -> Text:
+        if self._shared_mode:
+            return self._shared_keybar_summary_text()
         summary = Text()
         summary.append(" NORMAL ", style=NORMAL_BADGE_STYLE)
         summary.append(" ")
@@ -613,7 +756,24 @@ class InkTUI(App):
         summary.append(f"{word_count(text)} words", style=DIM)
         return summary
 
+    def _shared_keybar_summary_text(self) -> Text:
+        summary = Text()
+        summary.append(" SHARED ", style=SHARED_BADGE_STYLE)
+        summary.append(" ")
+        summary.append(self._shared_note_name(), style=TEXT)
+        summary.append("  ")
+        text = self.room.text if self.room is not None else ""
+        summary.append(f"{word_count(text)} words", style=DIM)
+        return summary
+
     def _key_hints(self) -> list[tuple[int, str, str]]:
+        if self._shared_mode:
+            veil = "Reveal" if self.room is not None and self.room.veiled else "Veil"
+            hints: list[tuple[int, str, str]] = [(3, "F2", veil)]
+            if self.room is not None and self.room.mode == "host":
+                hints.append((3, "^S", "Save"))
+            hints.append((3, "^Q", "Leave"))
+            return hints
         return [
             (3, "^N", "New"),
             (3, "^F", "Find"),
@@ -725,6 +885,9 @@ class InkTUI(App):
 
     def _update_panel_visibility(self, width: int | None = None) -> None:
         panel = self.query_one("#right-panel")
+        if self._shared_mode:
+            panel.display = False
+            return
         total_width = self.size.width if width is None else width
         panel.display = total_width >= 110
 
@@ -769,6 +932,8 @@ class InkTUI(App):
 
     def load_note(self, path: Path) -> None:
         """Save the current note if needed, then open ``path`` in the editor."""
+        if self._shared_mode:
+            return
         self._write_current_if_dirty()
 
         try:
@@ -841,6 +1006,23 @@ class InkTUI(App):
     # --- events ---------------------------------------------------------
 
     def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        if self.room is not None:
+            if self._updating_room or event.text_area.id != "editor":
+                return
+            text = event.text_area.text
+            if text == self.room.text:
+                return
+            if not self.room.connected:
+                return
+            cursor_index = event.text_area.document.get_index_from_location(
+                event.text_area.cursor_location
+            )
+            self._synced_editor_text = text
+            self.room.local_changed(text, cursor_index)
+            if self._previewing:
+                self._refresh_preview()
+            self._update_chrome()
+            return
         if self.session is None or self.current_path is None:
             return
         text = event.text_area.text
@@ -854,29 +1036,300 @@ class InkTUI(App):
 
     def on_text_area_selection_changed(self, event: TextArea.SelectionChanged) -> None:
         if event.text_area.id == "editor":
+            if (
+                self.room is not None
+                and not self._updating_room
+                and event.text_area is not None
+            ):
+                index = event.text_area.document.get_index_from_location(
+                    event.text_area.cursor_location
+                )
+                self.room.local_cursor(index)
             self._update_status_right()
 
     def on_list_view_selected(self, event: ListView.Selected) -> None:
         event.stop()
+        if self._shared_mode:
+            return
         if 0 <= event.index < len(self.visible_notes):
             self.load_note(self.visible_notes[event.index])
 
     def on_unmount(self) -> None:
+        if self.room is not None:
+            if self.room.mode == "host":
+                try:
+                    self.room.save_host()
+                except OSError:
+                    pass
+            return
         # Never lose writing on quit. The dirty check keeps this cheap.
         self._write_current_if_dirty()
+
+    # --- shared room ----------------------------------------------------
+
+    def _enter_shared_layout(self) -> None:
+        self._shared_mode = True
+        self.query_one("#sidebar").add_class("-hidden")
+        self.query_one(SidebarHandle).add_class("-hidden")
+        self.query_one("#right-panel").display = False
+        self.query_one("#preview", InkMarkdown).display = False
+        self.query_one("#editor", TextArea).display = True
+        self._previewing = False
+
+    def _leave_shared_layout(self) -> None:
+        self._shared_mode = False
+        self.query_one("#sidebar").remove_class("-hidden")
+        self.query_one(SidebarHandle).remove_class("-hidden")
+        self._update_panel_visibility()
+
+    def _shared_note_name(self) -> str:
+        if self.room is not None and self.room.note_name:
+            return self.room.note_name
+        if self.current_path is not None:
+            return self.current_path.name
+        return "shared note"
+
+    async def _start_shared_note(self, note_path: Path) -> None:
+        try:
+            session = open_session(note_path)
+        except (OSError, UnicodeError) as exc:
+            self._shared_error = f"Could not open {note_path.name}: {exc}"
+            self._disconnect_shared_editor()
+            self._update_chrome()
+            return
+        self.session = session
+        self.current_path = note_path
+        self.share_note = note_path
+        self._saved_text = session.recorder.buffer
+        self._saved_events = len(session.recorder.events)
+        self._cache_note(note_path, session.recorder.buffer)
+        await self._begin_host_room(note_path, session)
+
+    def _shared_start_failed(self, message: str) -> None:
+        self._shared_error = message
+        self.room = None
+        self.notify(message, severity="error")
+        if self._launched_for_share:
+            self._disconnect_shared_editor()
+        else:
+            self._leave_shared_layout()
+        self._update_chrome()
+
+    async def _begin_host_room(self, note_path: Path, session: Session) -> None:
+        self._shared_mode = True
+        self._shared_error = None
+        try:
+            room = await PresenceRoom.host(
+                note_path,
+                session.recorder.buffer,
+                name=self.share_name,
+                recorder=session.recorder,
+                existing_story=session.story,
+                bind=self.share_bind,
+                port=self.share_port or 0,
+                on_change=self._render_shared_state,
+            )
+        except share_core.ShareError as exc:
+            self._shared_start_failed(str(exc))
+            return
+        self.room = room
+        self._shared_mode = True
+        self._enter_shared_layout()
+        editor = self.query_one("#editor", TextArea)
+        editor.disabled = False
+        editor.read_only = False
+        self._updating_room = True
+        try:
+            editor.load_text(room.text)
+            editor.move_cursor(editor.document.end)
+        finally:
+            self._updating_room = False
+        self._synced_editor_text = room.text
+        editor.focus()
+        self._render_shared_state()
+
+    async def _start_guest_room(self, address: str) -> None:
+        try:
+            room = await PresenceRoom.join(
+                address,
+                name=self.share_name,
+                on_change=self._render_shared_state,
+            )
+        except share_core.ShareError as exc:
+            self._shared_start_failed(str(exc))
+            return
+        self.room = room
+        self.current_path = None
+        self.session = None
+        self._shared_mode = True
+        self._enter_shared_layout()
+        editor = self.query_one("#editor", TextArea)
+        editor.disabled = False
+        editor.read_only = False
+        self._updating_room = True
+        try:
+            editor.load_text(room.text)
+            editor.move_cursor(editor.document.end)
+        finally:
+            self._updating_room = False
+        self._synced_editor_text = room.text
+        editor.focus()
+        self._render_shared_state()
+
+    def _disconnect_shared_editor(self) -> None:
+        try:
+            editor = self.query_one("#editor", TextArea)
+        except Exception:  # noqa: BLE001 - layout may not be mounted yet
+            return
+        editor.read_only = True
+        editor.disabled = True
+        editor.set_remote_cursors([])
+
+    def _render_shared_state(self) -> None:
+        if self.room is None:
+            self._update_chrome()
+            return
+        editor = self.query_one("#editor", TextArea)
+        room = self.room
+        editor.read_only = not room.connected and room.mode == "guest"
+        text = room.text
+        if editor.text != text and editor.text == self._synced_editor_text:
+            # Only adopt the room's text when the editor holds nothing newer.
+            # A cursor move can call us just after a keystroke has been laid
+            # into the widget but before TextArea.Changed has been handled;
+            # reloading then would silently erase that keystroke.
+            old = editor.text
+            old_index = editor.document.get_index_from_location(editor.cursor_location)
+            new_index = _map_index(old, text, old_index)
+            self._updating_room = True
+            try:
+                editor.load_text(text)
+                editor.move_cursor(_index_to_location(text, new_index))
+            finally:
+                self._updating_room = False
+            self._synced_editor_text = text
+        if room.connected:
+            cursors = []
+            for index, color, veiled in room.remote_cursors():
+                row, col = _index_to_location(text, index)
+                cursors.append((row, col, color, veiled))
+            editor.set_remote_cursors(cursors)
+        else:
+            editor.set_remote_cursors([])
+        if self.current_path is not None:
+            self._note_text[self.current_path] = text
+            self._note_tags[self.current_path] = extract_tags(text)
+        if self._previewing:
+            self._refresh_preview()
+        self._update_chrome()
+        self._update_tag_panel()
+
+    async def _close_room(self, *, save: bool = True) -> bool:
+        if self.room is None or self._closing_room:
+            return True
+        room = self.room
+        self._closing_room = True
+        try:
+            if save and room.mode == "host":
+                try:
+                    room.save_host()
+                except OSError as exc:
+                    self.notify(
+                        f"Could not save the shared note: {exc}", severity="error"
+                    )
+                    return False
+            await room.close()
+            self.room = None
+            self._shared_mode = False
+            self._synced_editor_text = ""
+            self._leave_shared_layout()
+            if room.mode == "host":
+                # The room saved the note and its two-author story. Drop the
+                # ordinary session so a later teardown write cannot replace
+                # that story with a single-author one.
+                self.current_path = None
+                self.session = None
+                if not self._launched_for_share and room.note_path is not None:
+                    self.load_note(room.note_path)
+            self._update_chrome()
+            return True
+        finally:
+            self._closing_room = False
+
+    async def _share_with_pulse_cli(self, note_path: Path) -> None:
+        bind = self.share_bind if self.share_bind != "0.0.0.0" else None
+        try:
+            share_core.pulse_host_command(
+                note_path, port=self.share_port, bind=bind, name=self.share_name
+            )
+        except share_core.ShareError as exc:
+            self.notify(str(exc), severity="error")
+            return
+        self._write_current()
+        with self.suspend():
+            code = share_core.run_pulse_host(
+                note_path, port=self.share_port, bind=bind, name=self.share_name
+            )
+        if code:
+            self.notify(f"Pulse exited with status {code}.", severity="warning")
+        self.load_note(note_path)
+
+    async def action_share_note(self) -> None:
+        if self.room is not None:
+            return
+        if self.session is None or self.current_path is None:
+            self.notify("No note open.", severity="warning")
+            return
+        self._write_current()
+        self._update_chrome()
+        note_path = self.current_path
+        if share_core.pulse_module_available():
+            await self._begin_host_room(note_path, self.session)
+        else:
+            await self._share_with_pulse_cli(note_path)
+
+    def action_toggle_veil(self) -> None:
+        if self.room is None:
+            return
+        self.room.toggle_veil()
+        self._render_shared_state()
+
+    async def action_share_key(self) -> None:
+        if self.room is not None:
+            self.action_toggle_veil()
+        else:
+            await self.action_share_note()
 
     # --- actions --------------------------------------------------------
 
     def action_toggle_sidebar(self) -> None:
+        if self._shared_mode:
+            return
         sidebar = self.query_one("#sidebar")
         handle = self.query_one(SidebarHandle)
         sidebar.toggle_class("-hidden")
         handle.toggle_class("-hidden")
 
     def action_focus_search(self) -> None:
+        if self._shared_mode:
+            return
         self.query_one("#note-search", Input).focus()
 
     def action_save_note(self) -> None:
+        if self.room is not None:
+            if self.room.mode != "host":
+                self.notify("The host keeps this note.")
+                return
+            try:
+                self.room.save_host()
+            except OSError as exc:
+                self.notify(f"Could not save: {exc}", severity="error")
+                return
+            self.notify(f"Saved {self._shared_note_name()}")
+            self._update_chrome()
+            return
+        if self._shared_mode:
+            return
         if self.session is None or self.current_path is None:
             self.notify("No note open.", severity="warning")
             return
@@ -887,6 +1340,8 @@ class InkTUI(App):
         self.notify(f"Saved {self.current_path.name}")
 
     def action_new_note(self) -> None:
+        if self._shared_mode:
+            return
         self.push_screen(NewNoteScreen(), self._note_created)
 
     def _create_vault_note(self, title: str) -> Path | None:
@@ -934,13 +1389,17 @@ class InkTUI(App):
         self._update_tag_panel()
 
     def _refresh_preview(self) -> None:
-        if self.session is None:
+        if self.room is not None:
+            text = self.room.text
+        elif self.session is not None:
+            text = self.session.recorder.buffer
+        else:
             return
-        self.query_one("#preview", InkMarkdown).update(
-            strip_soul_markup(self.session.recorder.buffer)
-        )
+        self.query_one("#preview", InkMarkdown).update(strip_soul_markup(text))
 
     def action_toggle_preview(self) -> None:
+        if self._shared_mode:
+            return
         if self.session is None or self.current_path is None:
             self.notify("No note open.", severity="warning")
             return
@@ -957,6 +1416,8 @@ class InkTUI(App):
         self._update_chrome()
 
     def action_replay_note(self) -> None:
+        if self._shared_mode:
+            return
         if self.session is None or self.current_path is None:
             self.notify("No note open.", severity="warning")
             return
@@ -975,6 +1436,8 @@ class InkTUI(App):
         self.push_screen(ReplayScreen(self.current_path, story))
 
     def action_explore_note(self) -> None:
+        if self._shared_mode:
+            return
         if self.session is None or self.current_path is None:
             self.notify("No note open.", severity="warning")
             return
@@ -1000,7 +1463,14 @@ class InkTUI(App):
     def action_help(self) -> None:
         self.push_screen(InkHelpScreen())
 
-    def action_quit(self) -> None:
+    async def action_quit(self) -> None:
+        if self.room is not None:
+            if await self._close_room(save=True):
+                self.exit()
+            return
+        if self._shared_mode:
+            self.exit()
+            return
         self._write_current_if_dirty()
         self.exit()
 
@@ -1012,20 +1482,42 @@ class InkTUI(App):
         elif command == "replay":
             self.action_replay_note()
         elif command == "preview":
-            self.action_toggle_preview()
+            if not self._shared_mode:
+                self.action_toggle_preview()
         elif command == "explore":
             self.action_explore_note()
+        elif command == "share":
+            self.run_worker(self.action_share_note())
         elif command == "sidebar":
             self.action_toggle_sidebar()
         elif command == "help":
             self.action_help()
         elif command == "quit":
-            self.action_quit()
+            self.run_worker(self.action_quit())
 
 
 def launch_tui(note_path: Path | None = None, root: Path | None = None) -> None:
     """Open Ink's writing space, optionally on a note or rooted at a vault."""
     InkTUI(initial_note=note_path, root=root).run()
+
+
+def launch_shared(
+    *,
+    note: Path | None = None,
+    port: int | None = None,
+    bind: str = "0.0.0.0",
+    name: str | None = None,
+    join: str | None = None,
+) -> None:
+    """Open Ink directly in a shared Pulse room, hosting or joining."""
+    InkTUI(
+        initial_note=note,
+        share_note=note,
+        share_port=port,
+        share_bind=bind,
+        share_name=name,
+        join_address=join,
+    ).run()
 
 
 def main() -> None:

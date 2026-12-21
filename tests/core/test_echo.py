@@ -176,3 +176,34 @@ def test_round_trip_through_storage(tmp_path: Path) -> None:
     assert loaded.final_text == "aXbc"
     assert loaded.header.initial_text == "abc"
     assert loaded == story
+
+
+def test_two_author_story_keeps_authors_and_actor_per_event(tmp_path: Path) -> None:
+    from recho import Recorder
+
+    from ink.tui.echo import (
+        event_actor,
+        load_story,
+        record_change_for,
+        remember_authors,
+        save_story,
+        story_authors,
+    )
+
+    story_path = tmp_path / "shared.story"
+    recorder = Recorder(title="shared", buffer="Start", initial_text="Start")
+    record_change_for(recorder, "Start here", "Hans")
+    record_change_for(recorder, "Start there", "Amina")
+    story = recorder.finalize()
+    remember_authors(story, "Hans", "Amina")
+    save_story(story, story_path)
+
+    loaded = load_story(story_path)
+
+    assert story_authors(loaded) == ["Hans", "Amina"]
+    assert [event_actor(loaded, i) for i in range(len(loaded.events))] == [
+        "Hans",
+        "Amina",
+    ]
+    assert StoryStorage.load(story_path).final_text == "Start there"
+    assert StoryStorage.load(story_path).events[0].content == " here"

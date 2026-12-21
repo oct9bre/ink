@@ -47,6 +47,20 @@
 
 ### Added
 
+- Shared rooms: when `pulse-cli` is installed, `ink share <note>` hosts one
+  note as a live Pulse room and `ink join <host:port>` joins someone else's,
+  with a dark-navy shared editor inside Ink (or Pulse's standalone page as a
+  fallback). Both writers edit the same Markdown, see each other's cursor as a
+  quiet coloured underline, can veil/reveal their unfinished words with `F2`,
+  and the host saves the converged note atomically on `Ctrl+S` or leaving.
+  A guest is shown only the note's filename, never a path, and writes nothing
+  to disk; shared notes record a
+  two-author `.story` (extra `authors` and per-event `actor` fields, ignored by
+  other Recho readers) and Replay names both writers and colours whose hand
+  moved. `F2` and the command palette's **Share note** open a room from the
+  editor; the help overlay gained a **Shared room** section. Pulse remains
+  optional: without it Ink works offline and the commands explain what is
+  missing.
 - Vaults: `ink <directory>`, `ink <vault name>`, or `ink open <target>` opens
   an existing directory of Markdown (an Obsidian vault, a study folder) in the
   TUI instead of `~/.ink/notes`. Notes are read recursively, dot-directories
@@ -162,6 +176,20 @@
 
 ### Added
 
+- Shared rooms: when `pulse-cli` is installed, `ink share <note>` hosts one
+  note as a live Pulse room and `ink join <host:port>` joins someone else's,
+  with a dark-navy shared editor inside Ink (or Pulse's standalone page as a
+  fallback). Both writers edit the same Markdown, see each other's cursor as a
+  quiet coloured underline, can veil/reveal their unfinished words with `F2`,
+  and the host saves the converged note atomically on `Ctrl+S` or leaving.
+  A guest is shown only the note's filename, never a path, and writes nothing
+  to disk; shared notes record a
+  two-author `.story` (extra `authors` and per-event `actor` fields, ignored by
+  other Recho readers) and Replay names both writers and colours whose hand
+  moved. `F2` and the command palette's **Share note** open a room from the
+  editor; the help overlay gained a **Shared room** section. Pulse remains
+  optional: without it Ink works offline and the commands explain what is
+  missing.
 - Explore mode: `ink explore [TITLE]`, `Ctrl+G` in the editor, and an
   **Explore links** command-palette entry build a transient Shard slide graph
   from the connected component of notes joined by `[[wikilinks]]`. Links are
@@ -224,6 +252,20 @@
 
 ### Added
 
+- Shared rooms: when `pulse-cli` is installed, `ink share <note>` hosts one
+  note as a live Pulse room and `ink join <host:port>` joins someone else's,
+  with a dark-navy shared editor inside Ink (or Pulse's standalone page as a
+  fallback). Both writers edit the same Markdown, see each other's cursor as a
+  quiet coloured underline, can veil/reveal their unfinished words with `F2`,
+  and the host saves the converged note atomically on `Ctrl+S` or leaving.
+  A guest is shown only the note's filename, never a path, and writes nothing
+  to disk; shared notes record a
+  two-author `.story` (extra `authors` and per-event `actor` fields, ignored by
+  other Recho readers) and Replay names both writers and colours whose hand
+  moved. `F2` and the command palette's **Share note** open a room from the
+  editor; the help overlay gained a **Shared room** section. Pulse remains
+  optional: without it Ink works offline and the commands explain what is
+  missing.
 - Modular CLI architecture with Typer
 - Nested `ink note` commands
 - Create, edit, read and list notes

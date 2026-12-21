@@ -1,0 +1,342 @@
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import pytest
+from textual.widgets import Static, TextArea
+
+pytest.importorskip("pulse.session")
+
+from ink.core.share import ShareError
+from ink.tui.app import InkTUI
+from ink.tui.echo import (
+    event_actor,
+    load_story,
+    open_session,
+    story_authors,
+    story_path_for,
+)
+from ink.tui.presence import PresenceRoom
+
+
+async def wait_for(predicate, *, attempts: int = 500) -> None:
+    for _ in range(attempts):
+        if predicate():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("condition was not reached in time")
+
+
+def note_path(home: Path, name: str = "shared.md", text: str = "Hello") -> Path:
+    notes = home / ".ink" / "notes"
+    notes.mkdir(parents=True, exist_ok=True)
+    path = notes / name
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def widget_text(widget: Static) -> str:
+    content = widget.content
+    return content.plain if hasattr(content, "plain") else str(content)
+
+
+def test_two_writers_sync_edits_cursors_and_veil(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        path = tmp_path / "letter.md"
+        path.write_text("Hello", encoding="utf-8")
+        session = open_session(path)
+        host = await PresenceRoom.host(
+            path,
+            "Hello",
+            name="Hans",
+            recorder=session.recorder,
+            existing_story=session.story,
+            bind="127.0.0.1",
+            port=0,
+        )
+        guest = None
+        try:
+            port = host.server.port
+            guest = await PresenceRoom.join(f"127.0.0.1:{port}", name="Amina")
+            assert guest.mode == "guest"
+            assert guest.note_name == "letter.md"
+            # A guest only ever sees the note's name, never where it lives.
+            assert guest.note_path is None
+            assert guest.invite is None
+            assert host.invite == f"ink join 127.0.0.1:{port}"
+
+            host.local_changed("Hello there", 11)
+            await wait_for(lambda: guest.text == "Hello there")
+            guest.local_changed("Hello brave there", 11)
+            await wait_for(lambda: host.text == "Hello brave there")
+
+            cursors = host.remote_cursors()
+            assert len(cursors) == 1
+            assert cursors[0][0] == 11
+            assert cursors[0][2] is False
+
+            guest.toggle_veil()
+            await wait_for(lambda: host.remote_cursors()[0][2] is True)
+            guest.local_changed("Hello brave there secret", 22)
+            await asyncio.sleep(0.1)
+            assert host.text == "Hello brave there"
+            assert guest.text == "Hello brave there secret"
+            guest.toggle_veil()
+            await wait_for(lambda: host.text == "Hello brave there secret")
+
+            assert host.save_host() is True
+            assert path.read_text(encoding="utf-8") == "Hello brave there secret"
+            story = load_story(story_path_for(path))
+            assert story_authors(story) == ["Hans", "Amina"]
+            actors = {event_actor(story, index) for index in range(len(story.events))}
+            assert actors == {"Hans", "Amina"}
+        finally:
+            if guest is not None:
+                await guest.close()
+            await host.close()
+
+    asyncio.run(scenario())
+
+
+def test_guest_cannot_save_and_unchanged_note_is_not_rewritten(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        path = tmp_path / "letter.md"
+        path.write_text("Hello", encoding="utf-8")
+        before = path.stat().st_mtime_ns
+        host = await PresenceRoom.host(
+            path, "Hello", name="Hans", bind="127.0.0.1", port=0
+        )
+        guest = None
+        try:
+            assert host.save_host() is False
+            assert path.stat().st_mtime_ns == before
+            guest = await PresenceRoom.join(
+                f"127.0.0.1:{host.server.port}", name="Amina"
+            )
+            guest.local_changed("Hello again", 11)
+            await wait_for(lambda: host.text == "Hello again")
+            assert guest.save_host() is False
+            assert path.read_text(encoding="utf-8") == "Hello"
+        finally:
+            if guest is not None:
+                await guest.close()
+            await host.close()
+
+    asyncio.run(scenario())
+
+
+def test_join_reports_a_room_that_is_not_there() -> None:
+    import socket
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+
+    async def scenario() -> None:
+        with pytest.raises(ShareError, match="Cannot reach"):
+            await PresenceRoom.join(f"127.0.0.1:{port}", name="Amina")
+
+    asyncio.run(scenario())
+
+
+def test_ink_hosts_a_shared_room_and_saves_for_both_authors(ink_home: Path) -> None:
+    from pulse.session import PulseSession
+
+    path = note_path(ink_home)
+
+    async def scenario() -> None:
+        app = InkTUI(
+            initial_note=path,
+            share_note=path,
+            share_name="Hans",
+            share_bind="127.0.0.1",
+        )
+        guest = None
+        async with app.run_test(size=(120, 30)) as pilot:
+            await wait_for(lambda: app.room is not None)
+            await pilot.pause()
+            topbar = widget_text(app.query_one("#topbar", Static))
+            assert "shared" in topbar
+            assert "shared.md" in topbar
+            assert "ink join 127.0.0.1:" in topbar
+            assert path.parent.name not in topbar
+
+            editor = app.query_one("#editor", TextArea)
+            assert editor.text == "Hello"
+            editor.move_cursor(editor.document.end)
+            await pilot.press("x")
+            await pilot.pause()
+            assert app.room.text == "Hellox"
+
+            guest = PulseSession("Amina", client_id="amina")
+            await guest.connect("127.0.0.1", app.room.server.port)
+            guest.insert_text(" from guest")
+            await wait_for(
+                lambda: editor.text == "Hellox from guest"
+            )
+            await pilot.pause()
+            assert "Amina" in widget_text(app.query_one("#topbar", Static))
+            assert editor._remote_cursors
+
+            await pilot.press("f2")
+            await pilot.pause()
+            assert app.room.veiled is True
+            assert "veiled" in widget_text(app.query_one("#status-left", Static))
+            await pilot.press("f2")
+            await pilot.pause()
+            assert app.room.veiled is False
+
+            await guest.close()
+            guest = None
+            await pilot.press("ctrl+q")
+            await pilot.pause(0.2)
+
+        assert path.read_text(encoding="utf-8") == "Hellox from guest"
+        story = load_story(story_path_for(path))
+        assert story_authors(story) == ["Hans", "Amina"]
+        assert story.final_text == "Hellox from guest"
+
+    asyncio.run(scenario())
+
+
+def test_ink_joins_as_guest_without_a_path_and_says_when_disconnected(
+    ink_home: Path, tmp_path: Path
+) -> None:
+    host_note = tmp_path / "elsewhere" / "letter.md"
+    host_note.parent.mkdir(parents=True)
+    host_note.write_text("Dear old friend", encoding="utf-8")
+
+    async def scenario() -> None:
+        room = await PresenceRoom.host(
+            host_note,
+            "Dear old friend",
+            name="Hans",
+            bind="127.0.0.1",
+            port=0,
+        )
+        app = InkTUI(
+            join_address=f"127.0.0.1:{room.server.port}",
+            share_name="Amina",
+        )
+        try:
+            async with app.run_test(size=(120, 30)) as pilot:
+                await wait_for(lambda: app.room is not None)
+                await pilot.pause()
+                editor = app.query_one("#editor", TextArea)
+                assert editor.text == "Dear old friend"
+                topbar = widget_text(app.query_one("#topbar", Static))
+                assert "shared" in topbar
+                assert "letter.md" in topbar
+                assert "Hans" in topbar
+                assert "elsewhere" not in topbar
+                status = widget_text(app.query_one("#status-left", Static))
+                assert "letter.md" in status
+                assert str(tmp_path) not in status
+
+                editor.move_cursor(editor.document.end)
+                await pilot.press("!")
+                await pilot.pause()
+                room.local_changed("Dear old friend, again", 23)
+                await wait_for(
+                    lambda: editor.text == "Dear old friend, again"
+                )
+                await pilot.pause()
+
+                await room.close()
+                await wait_for(lambda: not app.room.connected)
+                await pilot.pause()
+                assert editor.read_only is True
+                assert "disconnected" in widget_text(
+                    app.query_one("#status-left", Static)
+                )
+                await pilot.press("ctrl+q")
+                await pilot.pause(0.2)
+        finally:
+            if not app.is_running:
+                await room.close()
+
+    asyncio.run(scenario())
+
+
+def test_sharing_from_the_writing_screen_returns_to_the_note(
+    ink_home: Path,
+) -> None:
+    path = note_path(ink_home, "letter.md", "Hello")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=path, share_name="Hans", share_bind="127.0.0.1")
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.pause()
+            assert app.current_path == path
+            await app.action_share_note()
+            await pilot.pause()
+            assert app.room is not None
+            assert app.room.mode == "host"
+            assert app.room.note_path == path
+            assert app.query_one("#sidebar").has_class("-hidden")
+
+            editor = app.query_one("#editor", TextArea)
+            editor.move_cursor(editor.document.end)
+            await pilot.press("x")
+            await pilot.pause()
+            assert app.room.text == "Hellox"
+
+            await app._close_room()
+            await pilot.pause()
+            assert app.room is None
+            assert app._shared_mode is False
+            assert app.current_path == path
+            assert path.read_text(encoding="utf-8") == "Hellox"
+            assert app.query_one("#editor", TextArea).text == "Hellox"
+
+    asyncio.run(scenario())
+
+
+def test_sharing_keeps_the_original_author_for_older_events(
+    tmp_path: Path,
+) -> None:
+    from recho import Recorder
+
+    from ink.tui.echo import save_story
+
+    async def scenario() -> None:
+        path = tmp_path / "older.md"
+        path.write_text("Hello there", encoding="utf-8")
+        recorder = Recorder(title="older", buffer="Hello", initial_text="Hello")
+        recorder.insert(" there", position=5)
+        story = recorder.finalize()
+        story.header.author = "Old Author"
+        save_story(story, story_path_for(path))
+
+        session = open_session(path)
+        host = await PresenceRoom.host(
+            path,
+            "Hello there",
+            name="Hans",
+            recorder=session.recorder,
+            existing_story=session.story,
+            bind="127.0.0.1",
+            port=0,
+        )
+        guest = None
+        try:
+            guest = await PresenceRoom.join(
+                f"127.0.0.1:{host.server.port}", name="Amina"
+            )
+            guest.local_changed("Hello there, again", 18)
+            await wait_for(lambda: host.text == "Hello there, again")
+            host.save_host()
+            saved = load_story(story_path_for(path))
+            assert saved.header.author == "Old Author"
+            assert story_authors(saved) == ["Old Author", "Hans", "Amina"]
+            assert event_actor(saved, 0) == "Old Author"
+            assert event_actor(saved, len(saved.events) - 1) == "Amina"
+        finally:
+            if guest is not None:
+                await guest.close()
+            await host.close()
+
+    asyncio.run(scenario())

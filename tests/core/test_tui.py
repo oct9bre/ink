@@ -324,7 +324,7 @@ def test_f1_and_command_menu_open_help(ink_home: Path) -> None:
             await pilot.press("escape")
             await pilot.pause()
             assert isinstance(app.screen, CommandPalette)
-            for _ in range(6):
+            for _ in range(7):
                 await pilot.press("down")
             await pilot.press("enter")
             await pilot.pause()
