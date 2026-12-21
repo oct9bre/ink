@@ -230,6 +230,12 @@ pause/resume (restarts when finished), `←`/`→` seek ten events, `r` restart,
 `Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an interactive
 terminal and refuses to start when piped.
 
+*Replay began with a question: what if someone could experience the exact
+moment a note was born?* Instead of reading memories, relive them. A screen
+recording captures pixels; Replay captures intent — not only what was written,
+but how it came to exist. Most software preserves results. Ink preserves the
+journey, because sometimes the pauses tell the real story.
+
 ## Explore
 
 ```bash
