@@ -274,6 +274,28 @@ def test_ctrl_shift_c_copies_selection_without_quitting(ink_home: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_ctrl_c_copies_a_selection_instead_of_quitting(ink_home: Path) -> None:
+    write_note(ink_home, "copy.md", "hello")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one("#editor", TextArea)
+            editor.select_all()
+            await pilot.pause()
+
+            # Most terminals send Ctrl+C for Ctrl+Shift+C; with a selection
+            # that must copy rather than quit.
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert app.clipboard == "hello"
+            assert app.is_running
+            assert editor.text == "hello"
+
+    asyncio.run(scenario())
+
+
 def test_ctrl_c_quits_standalone_replay(ink_home: Path) -> None:
     note = write_note(ink_home, "replay.md", "Hello")
     story = Story(

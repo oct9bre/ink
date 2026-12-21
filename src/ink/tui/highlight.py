@@ -12,6 +12,7 @@ import re
 import zlib
 from typing import ClassVar
 
+from rich.segment import Segment
 from rich.style import Style
 from rich.text import Text
 from textual.binding import Binding
@@ -165,10 +166,11 @@ class MarkdownTextArea(TextArea):
     """A TextArea whose highlights are computed from Markdown syntax."""
 
     BINDINGS: ClassVar[list[Binding]] = [
-        *TextArea.BINDINGS,
-        # Ctrl+C belongs to quitting the app; keep clipboard copy on the
-        # terminal-standard chord.
-        Binding("ctrl+shift+c", "copy", "Copy", show=False),
+        *[binding for binding in TextArea.BINDINGS if binding.action != "copy"],
+        # Most terminals cannot tell Ctrl+Shift+C from Ctrl+C, so Ctrl+C
+        # copies a selection and only quits when there is nothing selected.
+        Binding("ctrl+c", "copy_or_quit", "Copy", show=False),
+        Binding("super+c,ctrl+shift+c", "copy", "Copy", show=False),
     ]
 
     REMOTE_BLINK_SECONDS = 0.5
@@ -228,18 +230,20 @@ class MarkdownTextArea(TextArea):
     def _toggle_remote_blink(self) -> None:
         if not self._remote_cursors:
             return
-        try:
-            if not self.screen.is_active:
-                return
-        except Exception:  # noqa: BLE001 - a timer during teardown
-            return
         self._remote_blink_visible = not self._remote_blink_visible
         for y, _x in self._remote_cursor_offsets():
             self.refresh_lines(y)
 
+    async def action_copy_or_quit(self) -> None:
+        """Copy a selection on Ctrl+C; quit only when nothing is selected."""
+        if self.selected_text:
+            self.action_copy()
+            return
+        await self.app.action_quit()
+
     def render_line(self, y: int) -> Strip:
         strip = super().render_line(y)
-        if not self._remote_cursors or not self._remote_blink_visible:
+        if not self._remote_cursors:
             return strip
         scroll_x, scroll_y = self.scroll_offset
         absolute_y = scroll_y + y
@@ -256,11 +260,24 @@ class MarkdownTextArea(TextArea):
                 continue
             if veiled:
                 style = Style(color=DIM, underline=True)
-            else:
+            elif self._remote_blink_visible:
                 # A solid block in the writer's accent, like Ink's own cursor.
                 style = Style(color=EDITOR_BG, bgcolor=color, bold=True)
+            else:
+                # The off-beat keeps a coloured underline, so the cursor
+                # pulses instead of vanishing while you look at the screen.
+                style = Style(color=color, bold=True, underline=True)
             left = strip.crop(0, x)
-            cell = strip.crop(x, x + 1).apply_style(style)
+            cell = strip.crop(x, x + 1)
+            # Apply the cursor style *after* the cell's Markdown style so its
+            # colour and background actually win over the syntax colours.
+            cell = Strip(
+                [
+                    Segment(segment.text, segment.style + style, segment.control)
+                    for segment in cell._segments
+                ],
+                cell.cell_length,
+            )
             right = strip.crop(x + 1, strip.cell_length)
             strip = Strip.join([left, cell, right])
         return strip

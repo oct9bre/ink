@@ -129,16 +129,27 @@ def _map_index(old: str, new: str, index: int) -> int:
 
 
 class InkInput(Input):
-    """Input with copy kept on Ctrl+Shift+C while Ctrl+C quits the app."""
+    """Input with Ctrl+C copying a selection, or quitting when there is none."""
 
     BINDINGS: ClassVar[list[Binding]] = [
-        *Input.BINDINGS,
-        Binding("ctrl+shift+c", "copy", "Copy", show=False),
+        *[binding for binding in Input.BINDINGS if binding.action != "copy"],
+        Binding("ctrl+c", "copy_or_quit", "Copy", show=False),
+        Binding("super+c,ctrl+shift+c", "copy", "Copy", show=False),
     ]
+
+    async def action_copy_or_quit(self) -> None:
+        if self.selected_text:
+            self.action_copy()
+            return
+        await self.app.action_quit()
 
 
 class CommandPalette(ModalScreen[str | None]):
     """A small menu of the actions that matter, reachable from the keyboard."""
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("ctrl+c", "app.quit", "Quit", show=False),
+    ]
 
     COMMANDS: ClassVar[list[tuple[str, str]]] = [
         ("new", "New note"),
@@ -187,6 +198,7 @@ class InkHelpScreen(ModalScreen[None]):
                 ("Ctrl+N", "new note"),
                 ("Ctrl+S", "save note and recording"),
                 ("Ctrl+Shift+C", "copy selected text"),
+                ("Ctrl+C", "copy selection (quits when none)"),
                 ("Ctrl+T", "toggle rendered preview"),
                 ("Ctrl+R", "replay how the note was written"),
                 ("Ctrl+G", "explore linked notes"),
@@ -204,7 +216,7 @@ class InkHelpScreen(ModalScreen[None]):
             [
                 ("Esc  /  Ctrl+P", "command menu"),
                 ("F1", "this help"),
-                ("Ctrl+C  /  Ctrl+Q", "quit (saves changes)"),
+                ("Ctrl+C  /  Ctrl+Q", "quit when nothing is selected (saves changes)"),
             ],
         ),
     ]
@@ -405,6 +417,10 @@ class InkMainScreen(Screen):
     one, so closing a modal with Escape cannot bubble back into a reopen.
     """
 
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("ctrl+c", "app.quit", "Quit", show=False),
+    ]
+
     def on_key(self, event) -> None:
         if event.key != "escape":
             return
@@ -441,7 +457,7 @@ class InkTUI(App):
         Binding("ctrl+p", "show_palette", "Commands"),
         Binding("f1", "help", "Help"),
         Binding("f2", "share_key", "Share", show=False),
-        Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
+        Binding("ctrl+c", "quit", "Quit", show=False),
         Binding("ctrl+q", "quit", "Quit"),
     ]
 

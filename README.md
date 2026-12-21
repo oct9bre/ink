@@ -41,8 +41,8 @@ uvx --from git+https://github.com/oct9bre/ink.git ink
 
 Inside the TUI: `Ctrl+N` new note · `Ctrl+R` replay how it was written ·
 `Ctrl+G` explore its links · `Ctrl+T` rendered preview · `F2` share the note
-(or veil/reveal in a room) · `Esc` commands · `F1` help · `Ctrl+C` / `Ctrl+Q`
-quit.
+(or veil/reveal in a room) · `Esc` commands · `F1` help · `Ctrl+C` copies a
+selection or quits · `Ctrl+Q` quits.
 
 Open a folder you already have instead of `~/.ink/notes`:
 
@@ -222,8 +222,10 @@ word count (`1/3: welcome.md  219 words`) and dark bordered keycap pills for
 the real shortcuts (`^N New`, `^F Find`, `^S Save`, `^T Preview`, `^R Replay`,
 `^G Explore`, `^P Cmds`, `^B Sidebar`, `^Q Quit`); lower-priority keycaps drop
 cleanly when the terminal narrows. `F1` opens a quiet key-map overlay (also in
-the command palette as **Help**), `Ctrl+C` quits from any Ink screen just like
-`Ctrl+Q`, and `Ctrl+Shift+C` keeps clipboard copy for selected text. Switching
+the command palette as **Help**), `Ctrl+C` copies selected text and otherwise
+quits from any Ink screen just like `Ctrl+Q` (most terminals cannot tell
+`Ctrl+Shift+C` from `Ctrl+C`, so both chords copy when there is a selection).
+Switching
 notes or quitting saves unsaved changes. If a note was edited outside Ink and
 no longer matches its recording, the next session starts a fresh recording
 from the current text rather than replaying something that never happened.
@@ -250,7 +252,8 @@ right of the status line. Each mode's top-bar label matches its badge colour.
 | `Ctrl+B` | Toggle the sidebar |
 | `F1` | Help overlay with the full key map |
 | `Ctrl+Shift+C` | Copy selected text in the editor or search box |
-| `Ctrl+C`, `Ctrl+Q` | Quit from any Ink screen (saving unsaved changes) |
+| `Ctrl+C` | Copy selected text; with no selection, quit (saving changes) |
+| `Ctrl+Q` | Quit from any Ink screen (saving unsaved changes) |
 
 Replay opens in the same quiet chrome: a card with the note title and a slim
 progress bar, and a green `REPLAY` footer. Its status line shows the note
@@ -261,7 +264,7 @@ and back (the footer keycap changes to `^T Source`), so you can watch either
 the syntax or the finished page, and switch mid-replay. Replay keys: `Space`
 pause/resume (restarts when finished), `←`/`→` seek ten events, `r` restart,
 `Ctrl+T` toggle rendered preview, `q`/`Esc` close. `Ctrl+C` quits Ink from
-Replay as well. It needs an interactive terminal and refuses to start when
+Replay as well (or copies a selection). It needs an interactive terminal and refuses to start when
 piped.
 
 *Replay began with a question: what if someone could experience the exact
@@ -341,10 +344,11 @@ the note's filename, who is here in their own accent, and the host's invite
 line until someone joins. A room keeps Ink's navy writing screen: hosting
 shows the usual cyan `SHARED` badge, while joining someone else's note marks
 the room violet (badge, `guest` label and editor card border) so you can feel
-whose space you are in. Each writer sees another's cursor as a blinking
-coloured block on the character they are on — the first is purple, further
-writers cycle through the palette — with no typing indicators, read receipts,
-timers or scores. Edits are merged live through Pulse's session relay.
+whose space you are in. Each writer sees another's cursor as a pulsing
+coloured marker on the character they are on — a solid block that alternates
+with a coloured underline, so it never vanishes while you glance over; the
+first is purple, further writers cycle through the palette — with no typing
+indicators, read receipts, timers or scores. Edits are merged live through Pulse's session relay.
 Markdown stays plain throughout; the host saves atomically to the note's own
 path.
 

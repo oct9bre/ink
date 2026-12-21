@@ -4,13 +4,14 @@
 
 ### Changed
 
-- TUI keys now behave the way a terminal user expects: `Ctrl+C` quits from
-  every Ink screen (editor, command palette, title prompt, Replay, Explore and
-  help) and saves unsaved changes before exiting. `F1` opens a quiet key-map
+- TUI keys now behave the way a terminal user expects: `Ctrl+C` copies
+  selected text and otherwise quits from every Ink screen (editor, command
+  palette, title prompt, Replay, Explore and help), saving unsaved changes
+  before exiting. Most terminals cannot tell `Ctrl+Shift+C` from `Ctrl+C`, so
+  both chords copy when there is a selection. `F1` opens a quiet key-map
   overlay matching Explore's help panel, and the command palette gained a
   **Help** entry; `?` still types into the note. Replay and standalone mode
-  screens share the same quit binding. Clipboard copy moves to the
-  terminal-standard `Ctrl+Shift+C` in the editor, search box and title prompt.
+  screens share the same quit binding.
 - Packaging: the sibling dependencies (`recho-cli`, `shard`, and the optional
   `soul-cli`) are pinned to reviewed commits instead of floating on their
   default branches, so a fresh install resolves the revisions Ink was tested
@@ -56,7 +57,8 @@
   `F2 Share`. Shared rooms keep Ink's navy writing screen; joining someone
   else's note marks the room violet (badge, `guest` label and editor card
   border) while hosting keeps the cyan badge, and each remote writer's cursor
-  is a blinking block in its own accent starting with purple.
+  pulses between a solid block and a coloured underline in its own accent,
+  starting with purple, so it never disappears while you glance over.
 - Explicit paths to plain-text notes without a `.md` suffix (for example
   `letter` or `draft.txt`) open and can be shared as Markdown; binary files
   are still rejected. Long folder paths and filenames are elided in the middle
