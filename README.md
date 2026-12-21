@@ -20,23 +20,9 @@ $ ink log
 
 `ink --version` prints the installed version.
 
-## Screenshots
+## Screenshot
 
 ![Ink CLI](docs/screenshots/cli.png)
-
-![Ink TUI](docs/screenshots/tui.png)
-
-![Ink tables](docs/screenshots/tables.png)
-
-![Ink footer](docs/screenshots/footer.png)
-
-![Ink Replay](docs/screenshots/replay.png)
-
-![Ink scrollbar](docs/screenshots/scrollbar.png)
-
-![Ink Explore](docs/screenshots/explore.png)
-
-![Ink Explore map](docs/screenshots/explore-map.png)
 
 The CLI shares the TUI's palette and cards: `note list` and `note read` are
 quiet rounded cards, Markdown keeps the editor's heading, emphasis and code
