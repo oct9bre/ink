@@ -4,6 +4,13 @@
 
 ### Changed
 
+- Packaging: the sibling dependencies (`recho-cli`, `shard`, and the optional
+  `soul-cli`) are pinned to reviewed commits instead of floating on their
+  default branches, so a fresh install resolves the revisions Ink was tested
+  with. `pyproject.toml` now carries repository, issue and changelog URLs.
+  The README opens with a quick start, a short "what makes it different" list
+  and the TUI screenshot, and the right-column section uses the panel's actual
+  labels.
 - CLI output now shares the TUI's palette: `note list` and `note read` render
   as quiet rounded cards, Markdown headings, emphasis, inline code and code
   blocks use the editor's colours, log timestamps are muted metadata, errors

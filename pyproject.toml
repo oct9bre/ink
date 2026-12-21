@@ -16,6 +16,7 @@ classifiers = [
     "Intended Audience :: End Users/Desktop",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Text Processing :: Markup",
 ]
 dependencies = [
@@ -23,18 +24,27 @@ dependencies = [
     "rich>=13.0.0",
     "pygments>=2.13.0",
     "textual>=0.40.0",
-    "recho-cli @ git+https://github.com/oct9bre/recho-cli.git",
-    "shard @ git+https://github.com/oct9bre/shard-cli.git",
+    # The sibling tools are installed from GitHub because their package names
+    # are not available on PyPI. Pin them to reviewed commits so a fresh
+    # install resolves to the versions Ink was tested with.
+    "recho-cli @ git+https://github.com/oct9bre/recho-cli.git@028c10abc4c8b45e92dd53db861062ef3fa38198",
+    "shard @ git+https://github.com/oct9bre/shard-cli.git@647484ae188f7ca096c68c32fba30fc2b2e80d53",
 ]
 
 [project.optional-dependencies]
 soul = [
-    "soul-cli @ git+https://github.com/oct9bre/soul-cli.git",
+    "soul-cli @ git+https://github.com/oct9bre/soul-cli.git@40849550afd6dddf10b4454d96ae8a0de6b63e08",
 ]
 dev = [
     "pytest>=8.0",
     "ruff>=0.5",
 ]
+
+[project.urls]
+Homepage = "https://github.com/oct9bre/ink"
+Repository = "https://github.com/oct9bre/ink"
+Issues = "https://github.com/oct9bre/ink/issues"
+Changelog = "https://github.com/oct9bre/ink/blob/main/CHANGELOG.md"
 
 [project.scripts]
 ink = "ink.cli:main"

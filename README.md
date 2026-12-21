@@ -6,8 +6,48 @@ Ink is not only a place to store notes.
 
 It is a place to preserve the process of thinking.
 
-Ink keeps Markdown notes and one-line logs under `~/.ink`, and gets out of the
-way while you write them.
+Ink keeps Markdown notes and one-line logs under `~/.ink`, records how each
+note was written, and gets out of the way while you write. What makes it
+different:
+
+- **Replay** — watch a note being written again, pauses included, from the
+  recording kept beside it.
+- **Explore** — walk `[[wikilinks]]` as connected rooms, without converting
+  anything or adding frontmatter.
+- **Vaults** — open an existing folder of Markdown (an Obsidian vault, a study
+  folder) in place.
+- **Plain files** — no database and no lock-in; every note is a `.md` file.
+
+## Quick start
+
+Requires Python 3.10+ and `git`.
+
+```bash
+pipx install git+https://github.com/oct9bre/ink.git
+ink                  # opens the TUI on ~/.ink/notes
+```
+
+With an interactive terminal, `ink` opens the TUI; when piped, it prints help.
+`ink tui` launches it explicitly. Try it without installing, using
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+uvx --from git+https://github.com/oct9bre/ink.git ink
+```
+
+Inside the TUI: `Ctrl+N` new note · `Ctrl+R` replay how it was written ·
+`Ctrl+G` explore its links · `Ctrl+T` rendered preview · `Esc` commands ·
+`Ctrl+Q` quit.
+
+Open a folder you already have instead of `~/.ink/notes`:
+
+```bash
+ink "Study Vault"                  # vault name, searched under ~/Documents, …
+ink ~/Projects/"Study Vault"       # or any directory
+ink "Study Vault/Home.md"          # or a note inside the vault
+```
+
+Or stay in the shell:
 
 ```text
 $ ink note new "First Thought"
@@ -22,17 +62,25 @@ $ ink log
 
 ## Screenshot
 
+![Ink TUI](docs/screenshots/tui.png)
+
+`ink` opens its own writing space: notes and search on the left, the editor in
+the middle, and a live column for metadata, linked notes and outline on the
+right. Below the editor are the status line and keycap bar.
+
+The CLI shares the same palette and cards:
+
 ![Ink CLI](docs/screenshots/cli.png)
 
-The CLI shares the TUI's palette and cards: `note list` and `note read` are
-quiet rounded cards, Markdown keeps the editor's heading, emphasis and code
-colours, log timestamps are muted metadata, errors and confirmations use
-`✗`/`✓`, and `--help` uses the same borders and accents.
+`note list` and `note read` are quiet rounded cards, Markdown keeps the
+editor's heading, emphasis and code colours, log timestamps are muted
+metadata, errors and confirmations use `✗`/`✓`, and `--help` uses the same
+borders and accents.
 
 ## Install
 
 Requires Python 3.10+ and `git` (Ink installs Recho and Shard from GitHub
-automatically).
+automatically, pinned to the revisions Ink was tested with).
 
 With [pipx](https://pipx.pypa.io/) (recommended for a CLI):
 
@@ -53,12 +101,6 @@ installed:
 pipx install "ink[soul] @ git+https://github.com/oct9bre/ink.git"
 ```
 
-Try it without installing, using [uv](https://docs.astral.sh/uv/):
-
-```bash
-uvx --from git+https://github.com/oct9bre/ink.git ink
-```
-
 From a checkout for development:
 
 ```bash
@@ -73,26 +115,6 @@ Verify:
 
 ```bash
 ink --version
-```
-
-Start the writing space:
-
-```bash
-ink
-```
-
-With an interactive terminal, `ink` opens the TUI. When piped, it prints help.
-`ink tui` launches it explicitly.
-
-Open an existing directory of Markdown — an Obsidian vault, a study folder —
-instead of `~/.ink/notes`:
-
-```bash
-ink "Study Vault"                     # a vault name found under ~/Documents, ~/Projects, …
-ink ~/Projects/"Study Vault"          # or any directory
-ink "Study Vault/Home.md"             # or a note inside the vault
-ink open "Study Vault"                # same, spelled out
-ink open                              # no target: open Ink's own notes TUI
 ```
 
 ## Notes
@@ -180,10 +202,11 @@ deep-navy background:
   an event with its position and timing, stored beside the note as
   `<slug>.story`. Replay shows the note being written again — the pauses
   included.
-- **Context** — `Word Count: N words`, created/modified dates, a small
-  node-link glyph graph of notes referenced by `[[wikilinks]]` or local
-  `.md` links (resolved nodes are solid, missing ones hollow), and a Markdown
-  heading outline. Hidden below 110 columns.
+- **Right column** — `QUICK METADATA` (created/modified dates and
+  `Word Count: N words`), `LINKED NOTES` (a small node-link glyph graph of
+  notes referenced by `[[wikilinks]]` or local `.md` links; resolved nodes are
+  solid, missing ones hollow), and `OUTLINE` (a Markdown heading outline).
+  Hidden below 110 columns.
 
 The top bar shows the pencil mark, version, notes directory and whether the
 current note is saved or edited. Above the keycaps, a thin status line shows
