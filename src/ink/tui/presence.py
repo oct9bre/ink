@@ -25,9 +25,9 @@ from .echo import (
     story_authors,
     story_path_for,
 )
-from .theme import BLUE, CYAN, GREEN, MAGENTA, ORANGE, YELLOW
+from .theme import BLUE, CYAN, GREEN, ORANGE, PURPLE, YELLOW
 
-REMOTE_COLORS = (MAGENTA, YELLOW, GREEN, CYAN, ORANGE, BLUE)
+REMOTE_COLORS = (PURPLE, YELLOW, GREEN, CYAN, ORANGE, BLUE)
 
 
 def _pulse_classes() -> tuple[Any, Any]:

@@ -10,13 +10,15 @@ a live connection.
 from __future__ import annotations
 
 import getpass
+import json
 import shutil
 import socket
 import subprocess
 from pathlib import Path
 
+from .storage import atomic_write_text
 from .utils import display_path
-from .vault import VaultError, is_note_file, resolve_open_target
+from .vault import VaultError, is_note_file, is_text_file, resolve_open_target
 
 DEFAULT_PULSE_PORT = 4747
 
@@ -26,12 +28,74 @@ class ShareError(Exception):
 
 
 def default_writer_name() -> str:
-    """The name shown beside a cursor when ``--name`` is not given."""
+    """The name shown beside a cursor when nothing has been configured."""
     try:
         name = getpass.getuser()
     except Exception:  # noqa: BLE001 - fall back to a quiet generic name
         name = ""
     return name.strip() or "writer"
+
+
+def config_path() -> Path:
+    """Ink's small share settings file (currently only the writer's name)."""
+    return Path.home() / ".ink" / "share.json"
+
+
+def _clean_name(name: object) -> str | None:
+    if not isinstance(name, str):
+        return None
+    cleaned = " ".join(name.split()).strip()
+    return cleaned or None
+
+
+def load_saved_name() -> str | None:
+    """The writer name configured by an earlier ``--name`` or dialog."""
+    try:
+        data = json.loads(config_path().read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return _clean_name(data.get("name"))
+
+
+def save_name(name: str) -> str | None:
+    """Persist the writer name as the default for later rooms."""
+    cleaned = _clean_name(name)
+    if cleaned is None:
+        return None
+    path = config_path()
+    data: dict[str, object] = {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            data = loaded
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        pass
+    data["name"] = cleaned
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(
+            path, json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        )
+    except OSError:
+        # A read-only home must not stop a room from opening.
+        pass
+    return cleaned
+
+
+def resolve_name(explicit: str | None = None) -> str | None:
+    """Resolve CLI/dialog name, remembering an explicit choice.
+
+    Returns ``None`` when nothing has been configured so the caller can keep
+    its own default (and the TUI can ask on first use). An explicit ``--name``
+    is saved so the next room started without one keeps the same signature.
+    """
+    if explicit is not None:
+        cleaned = save_name(explicit)
+        if cleaned is not None:
+            return cleaned
+    return load_saved_name()
 
 
 def parse_address(address: str) -> tuple[str, int]:
@@ -99,7 +163,11 @@ def resolve_share_note(
         raise ShareError(str(exc)) from None
 
     note = opened.note
-    if note is None or not is_note_file(note) or not note.is_file():
+    if (
+        note is None
+        or not note.is_file()
+        or not (is_note_file(note) or is_text_file(note))
+    ):
         raise ShareError(f"No note named '{raw}' to share.")
     return note
 
@@ -183,12 +251,16 @@ __all__ = [
     "DEFAULT_PULSE_PORT",
     "ShareError",
     "check_reachable",
+    "config_path",
     "default_writer_name",
+    "load_saved_name",
     "parse_address",
     "pulse_host_command",
     "pulse_join_command",
     "pulse_module_available",
+    "resolve_name",
     "resolve_share_note",
     "run_pulse_host",
     "run_pulse_join",
+    "save_name",
 ]

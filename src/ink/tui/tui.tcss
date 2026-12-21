@@ -36,6 +36,9 @@ Input {
     padding: 0 2;
     background: #0e1117;
     color: #c6cedd;
+    text-wrap: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 #footer {
     height: 2;
@@ -51,6 +54,8 @@ Input {
     width: 1fr;
     height: 1;
     padding-right: 2;
+    text-wrap: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
 }
 #status-right {
@@ -135,6 +140,8 @@ Input {
     height: 1;
     color: #c6cedd;
     text-style: bold;
+    text-wrap: nowrap;
+    overflow: hidden;
     text-overflow: ellipsis;
 }
 #note-list > ListItem.-highlight .note-name {
@@ -186,6 +193,9 @@ SidebarHandle:hover {
     padding: 0 2;
     background: #11151f;
     color: #c6cedd;
+    text-wrap: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 #editor {
     height: 1fr;
@@ -330,6 +340,148 @@ NewNoteScreen {
 }
 #new-note-title:focus {
     border: round #9ece6a;
+}
+
+/* --- share dialog ---------------------------------------------------- */
+ShareScreen {
+    align: center middle;
+    background: #0e1117 70%;
+}
+#share-container {
+    width: 66;
+    max-width: 92%;
+    height: auto;
+    background: #151a24;
+    border: round #4a3a70;
+    padding: 1 2;
+}
+#share-title {
+    color: #c792ea;
+    text-style: bold;
+}
+.share-label {
+    margin-top: 1;
+    color: #7c879c;
+}
+#share-name,
+#share-address {
+    height: 3;
+    padding: 0 1;
+    background: #10141d;
+    color: #c6cedd;
+    border: round #252c3b;
+}
+#share-name:focus,
+#share-address:focus {
+    border: round #c792ea;
+    background: #171226;
+    color: #f1ecff;
+}
+#share-choices {
+    height: auto;
+    background: #151a24;
+}
+#share-choices > ListItem {
+    background: #151a24;
+    padding: 0 1;
+}
+#share-choices > ListItem.-highlight {
+    background: #291f3c;
+    color: #f1ecff;
+}
+#share-hint {
+    height: auto;
+    margin-top: 1;
+    color: #9a8db8;
+}
+
+/* --- shared room (Pulse's violet palette) ---------------------------- */
+InkMainScreen.shared-room {
+    background: #0f0b1a;
+    color: #ded6f2;
+}
+.shared-room #topbar,
+.shared-room #footer,
+.shared-room #status-line,
+.shared-room #keybar {
+    background: #0f0b1a;
+    color: #ded6f2;
+}
+.shared-room #sidebar {
+    background: #171226;
+    border: round #30264a;
+}
+.shared-room .panel-title {
+    background: #171226;
+    color: #9a8db8;
+}
+.shared-room #note-search {
+    border: round #30264a;
+    background: #120e1f;
+    color: #ded6f2;
+}
+.shared-room #note-search:focus {
+    border: round #50407a;
+    background: #191330;
+    color: #f1ecff;
+}
+.shared-room #note-list,
+.shared-room #note-list > ListItem {
+    background: #171226;
+}
+.shared-room #note-list > ListItem.-highlight {
+    background: #211a36;
+    color: #f1ecff;
+}
+.shared-room .note-name {
+    color: #ded6f2;
+}
+.shared-room #note-list > ListItem.-highlight .note-name {
+    color: #f1ecff;
+}
+.shared-room .note-meta,
+.shared-room #note-list > ListItem.-highlight .note-icon {
+    color: #9a8db8;
+}
+.shared-room #tag-panel {
+    border: round #30264a;
+    background: #120e1f;
+}
+.shared-room SidebarHandle {
+    background: #171226;
+    color: #30264a;
+}
+.shared-room SidebarHandle:hover {
+    background: #241b3c;
+    color: #c792ea;
+}
+.shared-room #work_area {
+    background: #130f20;
+    border: round #30264a;
+}
+.shared-room #note-title {
+    background: #130f20;
+    color: #ded6f2;
+}
+.shared-room #editor {
+    background: #130f20;
+    color: #ded6f2;
+}
+.shared-room #preview {
+    background: #130f20;
+    color: #ded6f2;
+}
+.shared-room #preview MarkdownH1 {
+    color: #c792ea;
+}
+.shared-room #preview MarkdownH2 {
+    color: #a98bd8;
+}
+.shared-room #preview MarkdownH3 {
+    color: #9ece6a;
+}
+.shared-room #preview MarkdownBlockQuote {
+    color: #9a8db8;
 }
 
 /* --- replay ---------------------------------------------------------- */

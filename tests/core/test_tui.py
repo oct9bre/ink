@@ -1079,3 +1079,72 @@ def test_preview_tables_use_ink_palette_and_keep_column_alignment(
             assert "last-row" in cells[3].classes
 
     asyncio.run(scenario())
+
+
+def test_long_note_path_stays_on_one_line(ink_home: Path, tmp_path: Path) -> None:
+    deep = (
+        tmp_path
+        / "a"
+        / "b"
+        / "c"
+        / "d"
+        / "e"
+        / "f"
+        / "g"
+        / "h"
+        / "i"
+        / "j"
+        / "k"
+        / "l"
+        / "m"
+        / "n"
+        / "o"
+        / "p"
+        / "q"
+        / "r"
+        / "s"
+    )
+    deep.mkdir(parents=True)
+    path = deep / "a-very-long-note-file-name-that-keeps-going-and-going-and-going.md"
+    path.write_text("# Hello\n\nSome words here.\n", encoding="utf-8")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=path, root=path.parent)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            assert app.current_path == path
+            assert app.query_one("#editor", TextArea).text == (
+                "# Hello\n\nSome words here.\n"
+            )
+            top = app.query_one("#topbar", Static)
+            title = app.query_one("#note-title", Label)
+            status = app.query_one("#status-left", Static)
+            assert top.size.height == 1
+            assert title.size.height == 1
+            assert status.size.height == 1
+            assert "…" in widget_text(top)
+            assert "…" in widget_text(title)
+            assert "…" in widget_text(status)
+
+    asyncio.run(scenario())
+
+
+def test_plain_text_note_without_md_suffix_opens_in_the_tui(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "drafts" / "letter"
+    path.parent.mkdir(parents=True)
+    path.write_text("# Plain\n\nNo extension here.\n", encoding="utf-8")
+
+    async def scenario() -> None:
+        app = InkTUI(initial_note=path, root=path.parent)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            assert app.current_path == path
+            assert path in app.notes
+            assert app.query_one("#editor", TextArea).text == (
+                "# Plain\n\nNo extension here.\n"
+            )
+            assert "letter" in widget_text(app.query_one("#note-title", Label))
+
+    asyncio.run(scenario())

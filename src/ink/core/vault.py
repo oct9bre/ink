@@ -12,6 +12,7 @@ returns paths, and the CLI decides what to say about them.
 
 from __future__ import annotations
 
+import codecs
 import os
 import re
 from collections.abc import Iterator
@@ -62,8 +63,42 @@ class OpenTarget:
 
 
 def is_note_file(path: Path) -> bool:
-    """A readable Markdown note, not a sidecar or a hidden file."""
+    """A Markdown note by extension, not a sidecar or a hidden file."""
     return path.suffix.lower() == ".md" and not path.name.startswith(".")
+
+
+def is_text_file(path: Path, *, sample_size: int = 8192) -> bool:
+    """Whether an arbitrary file reads as plain text, whatever its suffix.
+
+    Markdown usually ends in ``.md``, but a note dragged in as ``letter`` or
+    ``draft.txt`` is still Markdown inside. An explicit path is accepted on
+    its content; vault listings stay on :func:`is_note_file` so a folder of
+    source code or logs does not become an accidental notebook. Ink's own
+    ``.story`` sidecars are never notes.
+    """
+    if path.name.startswith(".") or path.suffix.lower() == ".story":
+        return False
+    try:
+        with path.open("rb") as handle:
+            chunk = handle.read(sample_size)
+    except OSError:
+        return False
+    if not chunk:
+        return True
+    if b"\x00" in chunk:
+        return False
+    try:
+        decoded = codecs.getincrementaldecoder("utf-8")().decode(chunk, final=False)
+    except UnicodeDecodeError:
+        return False
+    if not decoded:
+        return True
+    controls = sum(
+        1
+        for char in decoded
+        if ord(char) < 0x20 and char not in "\t\n\r"
+    )
+    return controls / len(decoded) < 0.05
 
 
 def _walk(root: Path) -> Iterator[tuple[Path, list[str], list[str]]]:
@@ -308,8 +343,8 @@ def resolve_open_target(
         return OpenTarget(root=path, note=start_note(path))
 
     if path.is_file():
-        if not is_note_file(path):
-            raise VaultError(f"{display_path(path)} is not a Markdown note.")
+        if not is_note_file(path) and not is_text_file(path):
+            raise VaultError(f"{display_path(path)} is not a text note.")
         return OpenTarget(root=path.parent, note=path)
 
     named = _within_named_vault(raw, home=home, cwd=cwd)
@@ -338,6 +373,7 @@ __all__ = [
     "find_vault",
     "has_notes",
     "is_note_file",
+    "is_text_file",
     "iter_notes",
     "newest_note",
     "note_filename",

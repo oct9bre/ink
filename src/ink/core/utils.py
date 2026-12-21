@@ -78,6 +78,29 @@ def display_path(path: Path) -> str:
     return text
 
 
+def elide_middle(text: str, limit: int, ellipsis: str = "…") -> str:
+    """Shorten ``text`` to at most ``limit`` characters, keeping both ends.
+
+    Paths and long note names break at their ends, not their middles: the
+    folders near the note and the filename itself are what a writer reads.
+    """
+    if limit <= 0:
+        return ""
+    if len(text) <= limit:
+        return text
+    if limit <= len(ellipsis):
+        return ellipsis[:limit]
+    keep = limit - len(ellipsis)
+    head = keep // 3
+    tail = keep - head
+    return text[:head] + ellipsis + (text[-tail:] if tail else "")
+
+
+def compact_path(path: Path, limit: int = 64) -> str:
+    """A home-relative path that cannot grow wider than ``limit`` characters."""
+    return elide_middle(display_path(path), limit)
+
+
 def safe_terminal_text(text: str) -> str:
     """Make stored text safe to write to a terminal.
 

@@ -4,12 +4,12 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from textual.widgets import Static, TextArea
+from textual.widgets import Input, ListView, Static, TextArea
 
 pytest.importorskip("pulse.session")
 
-from ink.core.share import ShareError
-from ink.tui.app import InkTUI
+from ink.core.share import ShareError, load_saved_name, save_name
+from ink.tui.app import InkTUI, ShareScreen
 from ink.tui.echo import (
     event_actor,
     load_story,
@@ -18,6 +18,7 @@ from ink.tui.echo import (
     story_path_for,
 )
 from ink.tui.presence import PresenceRoom
+from ink.tui.theme import PURPLE, SHARED_KEYCAP_BG
 
 
 async def wait_for(predicate, *, attempts: int = 500) -> None:
@@ -74,7 +75,9 @@ def test_two_writers_sync_edits_cursors_and_veil(tmp_path: Path) -> None:
             cursors = host.remote_cursors()
             assert len(cursors) == 1
             assert cursors[0][0] == 11
+            assert cursors[0][1] == PURPLE
             assert cursors[0][2] is False
+            assert host.others()[0][1] == PURPLE
 
             guest.toggle_veil()
             await wait_for(lambda: host.remote_cursors()[0][2] is True)
@@ -166,6 +169,13 @@ def test_ink_hosts_a_shared_room_and_saves_for_both_authors(ink_home: Path) -> N
 
             editor = app.query_one("#editor", TextArea)
             assert editor.text == "Hello"
+            assert app.screen.has_class("shared-room")
+            assert editor.theme == "ink-shared"
+            keybar = app.query_one("#keybar", Static)
+            assert any(
+                SHARED_KEYCAP_BG in str(span.style)
+                for span in keybar.content.spans
+            )
             editor.move_cursor(editor.document.end)
             await pilot.press("x")
             await pilot.pause()
@@ -290,7 +300,10 @@ def test_sharing_from_the_writing_screen_returns_to_the_note(
             assert app._shared_mode is False
             assert app.current_path == path
             assert path.read_text(encoding="utf-8") == "Hellox"
-            assert app.query_one("#editor", TextArea).text == "Hellox"
+            editor = app.query_one("#editor", TextArea)
+            assert editor.text == "Hellox"
+            assert not app.screen.has_class("shared-room")
+            assert editor.theme == "ink"
 
     asyncio.run(scenario())
 
@@ -337,6 +350,113 @@ def test_sharing_keeps_the_original_author_for_older_events(
         finally:
             if guest is not None:
                 await guest.close()
+            await host.close()
+
+    asyncio.run(scenario())
+
+
+def test_share_dialog_asks_the_name_first_time_then_hosts(
+    ink_home: Path,
+) -> None:
+    path = note_path(ink_home, "dialog.md", "Hello")
+
+    async def scenario() -> None:
+        app = InkTUI(
+            initial_note=path,
+            share_bind="127.0.0.1",
+        )
+        async with app.run_test(size=(120, 30)) as pilot:
+            await pilot.pause()
+            assert load_saved_name() is None
+            await pilot.press("f2")
+            await pilot.pause()
+            assert isinstance(app.screen, ShareScreen)
+            name_input = app.screen.query_one("#share-name", Input)
+            assert app.focused is name_input
+
+            name_input.value = "Hans"
+            await pilot.press("enter")
+            await pilot.pause()
+            choices = app.screen.query_one("#share-choices", ListView)
+            assert app.focused is choices
+            await pilot.press("enter")
+            await wait_for(lambda: app.room is not None)
+            await pilot.pause()
+
+            assert app.room.mode == "host"
+            assert app.room.name == "Hans"
+            assert load_saved_name() == "Hans"
+
+            await app._close_room()
+            await pilot.pause()
+            assert path.read_text(encoding="utf-8") == "Hello"
+
+            # Next time the saved name is prefilled and focus starts on the
+            # choices, so hosting is just F2, Enter.
+            await pilot.press("f2")
+            await pilot.pause()
+            assert isinstance(app.screen, ShareScreen)
+            assert app.screen.query_one("#share-name", Input).value == "Hans"
+            assert app.focused is app.screen.query_one("#share-choices", ListView)
+            await pilot.press("escape")
+            await pilot.pause()
+            assert not isinstance(app.screen, ShareScreen)
+
+    asyncio.run(scenario())
+
+
+def test_share_dialog_joins_a_room_and_leaving_returns_to_the_note(
+    ink_home: Path, tmp_path: Path
+) -> None:
+    mine = note_path(ink_home, "mine.md", "My note")
+    host_note = tmp_path / "theirs" / "letter.md"
+    host_note.parent.mkdir(parents=True)
+    host_note.write_text("Their note", encoding="utf-8")
+
+    async def scenario() -> None:
+        host = await PresenceRoom.host(
+            host_note, "Their note", name="Amina", bind="127.0.0.1", port=0
+        )
+        save_name("Hans")
+        app = InkTUI(initial_note=mine)
+        try:
+            async with app.run_test(size=(120, 30)) as pilot:
+                await pilot.pause()
+                await pilot.press("f2")
+                await pilot.pause()
+                assert isinstance(app.screen, ShareScreen)
+                choices = app.screen.query_one("#share-choices", ListView)
+                choices.index = 1
+                choices.focus()
+                await pilot.press("enter")
+                await pilot.pause()
+                address = app.screen.query_one("#share-address", Input)
+                assert app.focused is address
+                assert "address" in widget_text(
+                    app.screen.query_one("#share-hint", Static)
+                )
+
+                address.value = f"127.0.0.1:{host.server.port}"
+                await pilot.press("enter")
+                await wait_for(lambda: app.room is not None)
+                await pilot.pause()
+
+                assert app.room.mode == "guest"
+                assert app.room.name == "Hans"
+                assert app.room.note_name == "letter.md"
+                assert app.query_one("#editor", TextArea).text == "Their note"
+                assert app.current_path is None
+
+                await app._close_room()
+                await pilot.pause()
+                assert app.room is None
+                assert app.current_path == mine
+                assert app.query_one("#editor", TextArea).text == "My note"
+                await pilot.press("ctrl+q")
+                await pilot.pause(0.2)
+        finally:
+            if app.is_running:
+                await app._close_room()
             await host.close()
 
     asyncio.run(scenario())

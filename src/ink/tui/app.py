@@ -9,6 +9,7 @@ its ``.story`` sidecar beside it. Replay opens ``ReplayScreen``.
 from __future__ import annotations
 
 import difflib
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import ClassVar
@@ -34,11 +35,11 @@ from ..core.config import Config
 from ..core.models import Note
 from ..core.soul_markup import strip_soul_markup
 from ..core.storage import Storage, atomic_write_text
+from ..core.utils import compact_path, elide_middle
 from ..core.vault import iter_notes, note_filename, start_note
 from .chrome import (
     NORMAL_BADGE_STYLE,
     SHARED_BADGE_STYLE,
-    display_path,
     fitted_key_hints,
     ink_version,
     keybar_line,
@@ -54,7 +55,11 @@ from .context import (
 )
 from .echo import Session, open_session, record_change, save_session
 from .graph import link_graph
-from .highlight import MARKDOWN_STYLES, MarkdownTextArea
+from .highlight import (
+    MARKDOWN_STYLES,
+    SHARED_MARKDOWN_STYLES,
+    MarkdownTextArea,
+)
 from .markdown import InkMarkdown, PreviewMarkdown
 from .presence import PresenceRoom
 from .scrollbar import use_ink_scrollbar
@@ -71,6 +76,15 @@ from .theme import (
     ORANGE,
     RED,
     SELECTION_BG,
+    SHARED_ACCENT,
+    SHARED_ACCENT_SOFT,
+    SHARED_CURSOR_LINE,
+    SHARED_DIM,
+    SHARED_EDITOR_BG,
+    SHARED_FAINT,
+    SHARED_KEY,
+    SHARED_TEXT,
+    SHARED_TEXT_BRIGHT,
     TEXT,
     TEXT_BRIGHT,
     YELLOW,
@@ -87,6 +101,18 @@ INK_TEXTAREA_THEME = TextAreaTheme(
     bracket_matching_style=Style(bold=True, color=YELLOW),
     selection_style=Style(color=TEXT_BRIGHT, bgcolor=SELECTION_BG),
     syntax_styles=dict(MARKDOWN_STYLES),
+)
+
+SHARED_TEXTAREA_THEME = TextAreaTheme(
+    name="ink-shared",
+    base_style=Style(color=SHARED_TEXT, bgcolor=SHARED_EDITOR_BG),
+    gutter_style=Style(color=SHARED_FAINT, bgcolor=SHARED_EDITOR_BG),
+    cursor_style=Style(color=SHARED_EDITOR_BG, bgcolor=SHARED_TEXT_BRIGHT),
+    cursor_line_style=Style(bgcolor=SHARED_CURSOR_LINE),
+    cursor_line_gutter_style=Style(color=SHARED_DIM, bgcolor=SHARED_CURSOR_LINE),
+    bracket_matching_style=Style(bold=True, color=SHARED_ACCENT_SOFT),
+    selection_style=Style(color=SHARED_TEXT_BRIGHT, bgcolor="#3d2d66"),
+    syntax_styles=dict(SHARED_MARKDOWN_STYLES),
 )
 
 
@@ -247,6 +273,122 @@ class NewNoteScreen(ModalScreen[str | None]):
             self.dismiss(None)
 
 
+@dataclass(frozen=True)
+class ShareChoice:
+    """What the share dialog asks for: a name, and host or join."""
+
+    mode: str
+    name: str
+    address: str | None = None
+
+
+class ShareScreen(ModalScreen[ShareChoice | None]):
+    """Ask who you are and whether to open a room or join one.
+
+    The first time no name has been configured (via ``--name`` or an earlier
+    dialog) the focus starts in the name field; afterwards it starts on the
+    host/join choices.
+    """
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("escape", "dismiss", "Close"),
+        Binding("ctrl+c", "app.quit", "Quit", show=False),
+    ]
+
+    def __init__(self, *, name: str, name_configured: bool) -> None:
+        super().__init__()
+        self.initial_name = name
+        self.name_configured = name_configured
+
+    def compose(self) -> ComposeResult:
+        with Container(id="share-container"):
+            yield Label("Share this note", id="share-title", markup=False)
+            yield Label("Your name", classes="share-label", markup=False)
+            yield InkInput(
+                value=self.initial_name,
+                placeholder="Your name",
+                id="share-name",
+            )
+            yield Label("Room", classes="share-label", markup=False)
+            yield ListView(
+                ListItem(
+                    Label(
+                        "Host this note — open a room for someone to join",
+                        markup=False,
+                    )
+                ),
+                ListItem(
+                    Label(
+                        "Join a room — enter the host's address",
+                        markup=False,
+                    )
+                ),
+                id="share-choices",
+            )
+            yield Label(
+                "Address (for Join)", classes="share-label", markup=False
+            )
+            yield InkInput(
+                placeholder="192.168.1.20:4747",
+                id="share-address",
+            )
+            yield Static(Text(""), id="share-hint")
+
+    def on_mount(self) -> None:
+        if self.name_configured:
+            choices = self.query_one("#share-choices", ListView)
+            choices.index = 0
+            choices.focus()
+        else:
+            name_input = self.query_one("#share-name", Input)
+            name_input.focus()
+
+    def _chosen_name(self) -> str | None:
+        name_input = self.query_one("#share-name", Input)
+        name = " ".join(name_input.value.split()).strip()
+        if not name:
+            self._hint("Enter your name first — people see it beside your cursor.")
+            name_input.focus()
+            return None
+        return name
+
+    def _hint(self, message: str) -> None:
+        self.query_one("#share-hint", Static).update(Text(message, style=DIM))
+
+    def _choose(self, mode: str) -> None:
+        name = self._chosen_name()
+        if name is None:
+            return
+        if mode == "host":
+            share_core.save_name(name)
+            self.dismiss(ShareChoice(mode="host", name=name))
+            return
+        address_input = self.query_one("#share-address", Input)
+        address = address_input.value.strip()
+        if not address:
+            self._hint("Enter the host's address, for example 192.168.1.20:4747.")
+            address_input.focus()
+            return
+        share_core.save_name(name)
+        self.dismiss(ShareChoice(mode="join", name=name, address=address))
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        event.stop()
+        if event.input.id == "share-name":
+            choices = self.query_one("#share-choices", ListView)
+            choices.index = 0
+            choices.focus()
+        elif event.input.id == "share-address":
+            self._choose("join")
+
+    def on_list_view_selected(self, event: ListView.Selected) -> None:
+        event.stop()
+        self._choose("host" if event.index == 0 else "join")
+
+    def action_dismiss(self, result: None = None) -> None:
+        self.dismiss(None)
+
+
 class SidebarHandle(Widget):
     """A draggable divider that sets the sidebar width.
 
@@ -358,7 +500,11 @@ class InkTUI(App):
         self.share_note = share_note
         self.share_port = share_port
         self.share_bind = share_bind
-        self.share_name = share_name or share_core.default_writer_name()
+        saved_name = share_core.load_saved_name()
+        self._share_name_configured = bool(share_name or saved_name)
+        self.share_name = (
+            share_name or saved_name or share_core.default_writer_name()
+        )
         self.join_address = join_address
         self.room: PresenceRoom | None = None
         self._shared_mode = share_note is not None or join_address is not None
@@ -367,6 +513,7 @@ class InkTUI(App):
         self._updating_room = False
         self._synced_editor_text = ""
         self._closing_room = False
+        self._return_note: Path | None = None
 
     def get_default_screen(self) -> Screen:
         return InkMainScreen(id="_default")
@@ -416,6 +563,7 @@ class InkTUI(App):
     async def on_mount(self) -> None:
         editor = self.query_one("#editor", TextArea)
         editor.register_theme(INK_TEXTAREA_THEME)
+        editor.register_theme(SHARED_TEXTAREA_THEME)
         editor.theme = "ink"
         self.query_one("#preview", InkMarkdown).display = False
         if self.join_address is not None or self.share_note is not None:
@@ -470,6 +618,17 @@ class InkTUI(App):
                 else []
             )
         self.notes = paths
+        if self.initial_note is not None:
+            try:
+                initial = self.initial_note.resolve()
+            except OSError:
+                initial = self.initial_note
+            if initial.is_file() and not any(
+                path.resolve() == initial for path in self.notes
+            ):
+                # An explicitly opened file may be a plain-text note without
+                # a .md suffix; keep it first in the list so it is selectable.
+                self.notes.insert(0, initial)
         self._note_text = {}
         self._note_tags = {}
         for path in self.notes:
@@ -570,30 +729,34 @@ class InkTUI(App):
         self.query_one("#topbar", Static).update(self._topbar_text())
         self._update_footer()
         title = Text()
-        title.append("▸ ", style=FAINT)
+        dot = SHARED_FAINT if self._shared_mode else FAINT
+        title.append("▸ ", style=dot)
         if self._shared_mode:
-            title.append(self._shared_note_name(), style=f"bold {TEXT}")
+            name = elide_middle(self._shared_note_name(), 64)
+            title.append(name, style=f"bold {SHARED_TEXT}")
         elif self.current_path is None:
             title.append("no note", style=DIM)
         else:
             color = YELLOW if self._is_dirty() else TEXT
-            title.append(self.current_path.name, style=f"bold {color}")
+            name = elide_middle(self.current_path.name, 64)
+            title.append(name, style=f"bold {color}")
         self.query_one("#note-title", Label).update(title)
         if not self._shared_mode:
             self._update_right_panel()
 
     def _shared_topbar_text(self) -> Text:
         bar = Text()
-        bar.append("✎ ", style=f"bold {BLUE}")
-        bar.append("ink", style=f"bold {BLUE}")
-        bar.append(f" v{ink_version()}", style=DIM)
+        bar.append("✎ ", style=f"bold {SHARED_ACCENT}")
+        bar.append("ink", style=f"bold {SHARED_ACCENT}")
+        bar.append(f" v{ink_version()}", style=SHARED_DIM)
         bar.append("   ")
-        bar.append("shared", style=f"bold {CYAN}")
+        bar.append("shared", style=f"bold {SHARED_ACCENT}")
         bar.append("   ")
         if self._shared_error is not None:
             bar.append(self._shared_error, style=f"bold {RED}")
             return bar
-        bar.append(self._shared_note_name(), style=TEXT)
+        name = elide_middle(self._shared_note_name(), 48)
+        bar.append(name, style=SHARED_TEXT)
         bar.append("   ")
         if self.room is None or not self.room.connected:
             bar.append("◦ disconnected", style=f"bold {RED}")
@@ -603,17 +766,17 @@ class InkTUI(App):
             bar.append("◦ ", style=others[0][1])
             for index, (participant, color) in enumerate(others):
                 if index:
-                    bar.append(", ", style=DIM)
+                    bar.append(", ", style=SHARED_DIM)
                 bar.append(participant.name, style=color)
                 if participant.veil:
-                    bar.append(" (veiled)", style=DIM)
+                    bar.append(" (veiled)", style=SHARED_DIM)
         else:
-            bar.append("◦ waiting", style=DIM)
+            bar.append("◦ waiting", style=SHARED_DIM)
         if self.room.veiled:
             bar.append("   ·   veiled", style=YELLOW)
         if self.room.invite and not others:
-            bar.append("   ·   ", style=FAINT)
-            bar.append(self.room.invite, style=f"bold {CYAN}")
+            bar.append("   ·   ", style=SHARED_FAINT)
+            bar.append(self.room.invite, style=f"bold {SHARED_ACCENT}")
         return bar
 
     def _topbar_text(self) -> Text:
@@ -624,7 +787,7 @@ class InkTUI(App):
         bar.append("ink", style=f"bold {BLUE}")
         bar.append(f" v{ink_version()}", style=DIM)
         bar.append("   ")
-        bar.append(display_path(self.root), style=TEXT)
+        bar.append(compact_path(self.root, 96), style=TEXT)
         bar.append("   ")
         if self.session is None or self.current_path is None:
             bar.append("● no note", style=DIM)
@@ -651,7 +814,7 @@ class InkTUI(App):
             status.append("no note open", style=DIM)
             return status
 
-        status.append(display_path(path), style=TEXT)
+        status.append(compact_path(path, 96), style=TEXT)
         for part in ("UTF-8", "Markdown"):
             status.append(" ")
             status.append("•", style=FAINT)
@@ -681,30 +844,33 @@ class InkTUI(App):
     def _shared_status_left_text(self) -> Text:
         status = Text()
         if self._shared_error is not None:
-            status.append("shared room unavailable", style=DIM)
+            status.append("shared room unavailable", style=SHARED_DIM)
             return status
         room = self.room
         if room is None:
-            status.append("connecting", style=DIM)
+            status.append("connecting", style=SHARED_DIM)
             return status
-        status.append(room.note_name or "shared note", style=TEXT)
+        name = elide_middle(room.note_name or "shared note", 56)
+        status.append(name, style=SHARED_TEXT)
         status.append(" ")
-        status.append("•", style=FAINT)
+        status.append("•", style=SHARED_FAINT)
         status.append(" ")
-        status.append("shared", style=CYAN)
+        status.append("shared", style=SHARED_ACCENT)
         status.append(" ")
-        status.append("•", style=FAINT)
+        status.append("•", style=SHARED_FAINT)
         status.append(" ")
         if not room.connected:
             status.append("disconnected", style=f"bold {RED}")
             if room.mode == "guest":
-                status.append(" — this note is not saved here", style=DIM)
+                status.append(
+                    " — this note is not saved here", style=SHARED_DIM
+                )
         elif room.mode == "guest":
-            status.append("guest", style=DIM)
+            status.append("guest", style=SHARED_DIM)
         elif room.veiled:
             status.append("veiled", style=YELLOW)
         else:
-            status.append("host", style=DIM)
+            status.append("host", style=SHARED_DIM)
         return status
 
     def _status_right_text(self) -> Text:
@@ -722,17 +888,20 @@ class InkTUI(App):
             percent = round(index / max(1, len(text) - 1) * 100)
             percent = max(0, min(100, percent))
 
-        status.append("Ln ", style=DIM)
-        status.append(str(line), style=TEXT)
-        status.append(", ", style=DIM)
-        status.append("Col ", style=DIM)
-        status.append(str(column), style=TEXT)
+        dim = SHARED_DIM if self._shared_mode else DIM
+        value = SHARED_TEXT if self._shared_mode else TEXT
+        key_style = SHARED_KEY if self._shared_mode else KEY
+        status.append("Ln ", style=dim)
+        status.append(str(line), style=value)
+        status.append(", ", style=dim)
+        status.append("Col ", style=dim)
+        status.append(str(column), style=value)
         status.append("  ")
-        status.append(f"({percent}%)", style=DIM)
+        status.append(f"({percent}%)", style=dim)
         status.append("  ")
-        status.append("[Esc]", style=KEY)
+        status.append("[Esc]", style=key_style)
         status.append(" ")
-        status.append("menu", style=DIM)
+        status.append("menu", style=dim)
         return status
 
     def _keybar_summary_text(self) -> Text:
@@ -760,10 +929,10 @@ class InkTUI(App):
         summary = Text()
         summary.append(" SHARED ", style=SHARED_BADGE_STYLE)
         summary.append(" ")
-        summary.append(self._shared_note_name(), style=TEXT)
+        summary.append(elide_middle(self._shared_note_name(), 48), style=SHARED_TEXT)
         summary.append("  ")
         text = self.room.text if self.room is not None else ""
-        summary.append(f"{word_count(text)} words", style=DIM)
+        summary.append(f"{word_count(text)} words", style=SHARED_DIM)
         return summary
 
     def _key_hints(self) -> list[tuple[int, str, str]]:
@@ -780,6 +949,7 @@ class InkTUI(App):
             (3, "^S", "Save"),
             (3, "^T", "Edit" if self._previewing else "Preview"),
             (2, "^R", "Replay"),
+            (2, "F2", "Share"),
             (1, "^G", "Explore"),
             (3, "^P", "Cmds"),
             (0, "^B", "Sidebar"),
@@ -791,7 +961,12 @@ class InkTUI(App):
 
     def _keybar_text(self, width: int | None = None) -> Text:
         total_width = self.size.width if width is None else width
-        return keybar_line(self._keybar_summary_text(), self._key_hints(), total_width)
+        return keybar_line(
+            self._keybar_summary_text(),
+            self._key_hints(),
+            total_width,
+            shared=self._shared_mode,
+        )
 
     def _update_right_panel(self) -> None:
         meta, links, outline = self._right_panel_texts()
@@ -1069,17 +1244,29 @@ class InkTUI(App):
 
     def _enter_shared_layout(self) -> None:
         self._shared_mode = True
+        try:
+            self.screen.add_class("shared-room")
+        except Exception:  # noqa: BLE001, S110 - before the screen is attached
+            pass
         self.query_one("#sidebar").add_class("-hidden")
         self.query_one(SidebarHandle).add_class("-hidden")
         self.query_one("#right-panel").display = False
         self.query_one("#preview", InkMarkdown).display = False
-        self.query_one("#editor", TextArea).display = True
+        editor = self.query_one("#editor", TextArea)
+        editor.display = True
+        editor.theme = "ink-shared"
         self._previewing = False
 
     def _leave_shared_layout(self) -> None:
         self._shared_mode = False
+        try:
+            self.screen.remove_class("shared-room")
+        except Exception:  # noqa: BLE001, S110 - during teardown
+            pass
         self.query_one("#sidebar").remove_class("-hidden")
         self.query_one(SidebarHandle).remove_class("-hidden")
+        editor = self.query_one("#editor", TextArea)
+        editor.theme = "ink"
         self._update_panel_visibility()
 
     def _shared_note_name(self) -> str:
@@ -1090,6 +1277,7 @@ class InkTUI(App):
         return "shared note"
 
     async def _start_shared_note(self, note_path: Path) -> None:
+        self._shared_error = None
         try:
             session = open_session(note_path)
         except (OSError, UnicodeError) as exc:
@@ -1112,6 +1300,7 @@ class InkTUI(App):
         if self._launched_for_share:
             self._disconnect_shared_editor()
         else:
+            self._return_note = None
             self._leave_shared_layout()
         self._update_chrome()
 
@@ -1149,6 +1338,7 @@ class InkTUI(App):
         self._render_shared_state()
 
     async def _start_guest_room(self, address: str) -> None:
+        self._shared_error = None
         try:
             room = await PresenceRoom.join(
                 address,
@@ -1251,6 +1441,13 @@ class InkTUI(App):
                 self.session = None
                 if not self._launched_for_share and room.note_path is not None:
                     self.load_note(room.note_path)
+            elif room.mode == "guest" and self._return_note is not None:
+                # Joining from the writing screen borrowed it for the room;
+                # leaving returns to the note that was open before.
+                return_note = self._return_note
+                self._return_note = None
+                if return_note.exists():
+                    self.load_note(return_note)
             self._update_chrome()
             return True
         finally:
@@ -1283,10 +1480,45 @@ class InkTUI(App):
         self._write_current()
         self._update_chrome()
         note_path = self.current_path
+        self._return_note = None
         if share_core.pulse_module_available():
             await self._begin_host_room(note_path, self.session)
         else:
             await self._share_with_pulse_cli(note_path)
+
+    def action_share_dialog(self) -> None:
+        """Open the share dialog: confirm your name, then host or join."""
+        if self.room is not None or self._shared_mode:
+            return
+        if self.session is None or self.current_path is None:
+            self.notify("No note open.", severity="warning")
+            return
+        self.push_screen(
+            ShareScreen(
+                name=self.share_name,
+                name_configured=self._share_name_configured,
+            ),
+            self._share_choice,
+        )
+
+    def _share_choice(self, choice: ShareChoice | None) -> None:
+        if choice is None:
+            return
+        self.run_worker(self._apply_share_choice(choice), exclusive=True)
+
+    async def _apply_share_choice(self, choice: ShareChoice) -> None:
+        self.share_name = choice.name
+        self._share_name_configured = True
+        if choice.mode == "host":
+            await self.action_share_note()
+            return
+        if self._shared_mode or self.room is not None:
+            return
+        # Joining leaves the current note untouched on disk first; the way
+        # back is remembered so leaving the room returns to it.
+        self._write_current_if_dirty()
+        self._return_note = self.current_path
+        await self._start_guest_room(choice.address or "")
 
     def action_toggle_veil(self) -> None:
         if self.room is None:
@@ -1298,7 +1530,7 @@ class InkTUI(App):
         if self.room is not None:
             self.action_toggle_veil()
         else:
-            await self.action_share_note()
+            self.action_share_dialog()
 
     # --- actions --------------------------------------------------------
 
@@ -1487,7 +1719,7 @@ class InkTUI(App):
         elif command == "explore":
             self.action_explore_note()
         elif command == "share":
-            self.run_worker(self.action_share_note())
+            self.action_share_dialog()
         elif command == "sidebar":
             self.action_toggle_sidebar()
         elif command == "help":

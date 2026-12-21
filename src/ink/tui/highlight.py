@@ -29,6 +29,9 @@ from .theme import (
     GREEN,
     MAGENTA,
     ORANGE,
+    SHARED_ACCENT,
+    SHARED_ACCENT_SOFT,
+    SHARED_DIM,
     TAG_PALETTE,
     TEAL,
     TEXT,
@@ -77,6 +80,18 @@ MARKDOWN_STYLES: dict[str, Style] = {
         f"md.tag_{index}": Style(color=fg)
         for index, (fg, _bg) in enumerate(TAG_PALETTE)
     },
+}
+
+
+#: The shared room revisits the same Markdown grammar in Pulse's violet room.
+SHARED_MARKDOWN_STYLES: dict[str, Style] = {
+    **MARKDOWN_STYLES,
+    "md.h1": Style(bold=True, color=SHARED_ACCENT),
+    "md.h2": Style(bold=True, color=SHARED_ACCENT_SOFT),
+    "md.italic": Style(italic=True, color=SHARED_ACCENT_SOFT),
+    "md.link": Style(color=SHARED_ACCENT, underline=True),
+    "md.quote": Style(italic=True, color=SHARED_DIM),
+    "md.bullet": Style(bold=True, color=SHARED_ACCENT_SOFT),
 }
 
 

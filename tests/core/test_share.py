@@ -199,3 +199,52 @@ def test_join_command_opens_the_ink_room_when_the_host_answers(
 
     assert result.exit_code == 0
     assert calls == [{"join": "127.0.0.1:5000", "name": "Amina"}]
+
+
+def test_resolve_share_note_accepts_plain_text_without_md_suffix(
+    ink_home: Path,
+) -> None:
+    notes = ink_home / ".ink" / "notes"
+    notes.mkdir(parents=True)
+    plain = notes / "letter"
+    plain.write_text("# Just Markdown\n", encoding="utf-8")
+
+    assert (
+        share.resolve_share_note(
+            str(plain), home=ink_home, cwd=ink_home, notes_dir=notes
+        )
+        == plain
+    )
+
+
+def test_writer_name_is_saved_and_reused_across_rooms(ink_home: Path) -> None:
+    assert share.load_saved_name() is None
+    assert share.resolve_name("Hans") == "Hans"
+    assert share.load_saved_name() == "Hans"
+    assert share.resolve_name(None) == "Hans"
+    assert share.config_path() == ink_home / ".ink" / "share.json"
+
+
+def test_share_and_join_cli_remember_an_explicit_name(
+    ink_home: Path,
+    invoke: Callable[..., Result],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    note = _write_note(ink_home, "letter")
+    monkeypatch.setattr("ink.cli.is_interactive", lambda: True)
+    monkeypatch.setattr("ink.core.share.pulse_module_available", lambda: True)
+    monkeypatch.setattr("ink.core.share.check_reachable", lambda address: None)
+    launched: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        "ink.cli._launch_shared_tui", lambda **kwargs: launched.append(kwargs)
+    )
+
+    assert invoke("share", "letter", "--name", "Hans").exit_code == 0
+    assert share.load_saved_name() == "Hans"
+    assert invoke("join", "127.0.0.1:5000", "--name", "Amina").exit_code == 0
+    assert share.load_saved_name() == "Amina"
+
+    # The next room started without --name keeps the saved signature.
+    assert invoke("share", "letter").exit_code == 0
+    assert launched[-1]["name"] == "Amina"
+    assert note.exists()

@@ -47,6 +47,19 @@
 
 ### Added
 
+- `F2` in the writing screen now opens a share dialog instead of starting a
+  room straight away: the first time it asks for your writer name (saved to
+  `~/.ink/share.json`; `--name` on `ink share`/`ink join` saves it too), then
+  lets you choose **Host this note** or **Join a room** with an address.
+  Afterwards the name is prefilled and focus starts on the choices. Joining
+  from the writing screen returns to the note you left; the keybar now shows
+  `F2 Share` and shared rooms use their own violet palette (chrome, editor,
+  keycaps), with the other writer's cursor drawn in purple.
+- Explicit paths to plain-text notes without a `.md` suffix (for example
+  `letter` or `draft.txt`) open and can be shared as Markdown; binary files
+  are still rejected. Long folder paths and filenames are elided in the middle
+  in the top bar, note title and status line so they stay on one line instead
+  of breaking the layout.
 - Shared rooms: when `pulse-cli` is installed, `ink share <note>` hosts one
   note as a live Pulse room and `ink join <host:port>` joins someone else's,
   with a dark-navy shared editor inside Ink (or Pulse's standalone page as a

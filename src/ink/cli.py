@@ -259,6 +259,7 @@ def share_command(
     from .core.share import (
         ShareError,
         pulse_module_available,
+        resolve_name,
         resolve_share_note,
         run_pulse_host,
     )
@@ -273,6 +274,8 @@ def share_command(
     except ShareError as exc:
         display_error(str(exc))
         raise typer.Exit(code=1) from None
+
+    name = resolve_name(name)
 
     if not is_interactive():
         display_error("`ink share` needs an interactive terminal.")
@@ -311,6 +314,7 @@ def join_command(
         ShareError,
         check_reachable,
         pulse_module_available,
+        resolve_name,
         run_pulse_join,
     )
 
@@ -319,6 +323,8 @@ def join_command(
     except ShareError as exc:
         display_error(str(exc))
         raise typer.Exit(code=1) from None
+
+    name = resolve_name(name)
 
     if not is_interactive():
         display_error("`ink join` needs an interactive terminal.")

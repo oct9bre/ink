@@ -16,7 +16,8 @@ different:
   anything or adding frontmatter.
 - **Vaults** — open an existing folder of Markdown (an Obsidian vault, a study
   folder) in place.
-- **Plain files** — no database and no lock-in; every note is a `.md` file.
+- **Plain files** — no database and no lock-in; notes are plain Markdown
+  files, and an explicitly opened text file without a `.md` suffix works too.
 - **Shared rooms** — when `pulse-cli` is installed, open one note as a live
   room for two writers: each can edit, veil their unfinished words, and the
   host saves the converged Markdown and a story naming both authors.
@@ -330,13 +331,19 @@ ink share "First Thought" --name Hans --port 5000 --bind 127.0.0.1
 ink join 192.168.1.20:4747 --name Amina
 ```
 
-Inside the TUI, `F2` (or **Share note** in the palette) turns the current note
-into a room after saving it. The top bar shows `shared`, the note's filename,
-who is here in their own accent, and the host's invite line until someone
-joins. Each writer sees the other's cursor as a quiet coloured underline on
-the character they are on — no typing indicators, read receipts, timers or
-scores. Edits are merged live through Pulse's session relay. Markdown stays
-plain throughout; the host saves atomically to the note's own path.
+Inside the TUI, `F2` (the `F2 Share` keycap or **Share note** in the palette)
+opens a small dialog: the first time it asks for the name people see beside
+your cursor (an explicit `--name` on `ink share`/`ink join` also saves it, in
+`~/.ink/share.json`), then you choose **Host this note** or **Join a room**.
+Hosting saves the note first and opens the room; joining remembers the note
+you were writing and returns to it when you leave. The top bar shows `shared`,
+the note's filename, who is here in their own accent, and the host's invite
+line until someone joins. A room uses its own violet palette across the
+chrome, editor and keycaps, distinct from Ink's navy writing screen. Each
+writer sees the other's cursor as a quiet purple underline on the character
+they are on — no typing indicators, read receipts, timers or scores. Edits are
+merged live through Pulse's session relay. Markdown stays plain throughout;
+the host saves atomically to the note's own path.
 
 - **Veil** — `F2` in a room hides your edits until you reveal them again. The
   other writer sees that you are veiled and where your cursor is, not the
@@ -345,6 +352,8 @@ plain throughout; the host saves atomically to the note's own path.
   shows both names in the title and the writer behind each event in the status
   line, using the optional `authors`/`actor` fields Ink adds to the `.story`
   sidecar (other readers ignore them).
+- **Long names** — a long folder path or filename is elided in the middle in
+  the top bar, title and status line so one line never wraps the layout.
 - **Guest** — a guest is never told the host's filesystem path and writes
   nothing to disk; only the host saves. If the host leaves, the guest's
   editor goes read-only and says `disconnected — this note is not saved here`.
@@ -378,7 +387,9 @@ instead of a guess.
 
 - Notes are read recursively. Dot-directories (`.obsidian/`, `.git/`,
   `.trash/`) and dot-files are skipped, and a `.story` recording is not a
-  note.
+  note. An explicit path to a UTF-8 text file without `.md` (for example
+  `letter` or `draft.txt`) opens in place as Markdown; binary files are
+  refused.
 - Wikilinks resolve by stem, case-insensitively, exactly as in Ink's own
   notes. If two folders hold the same stem, the shallower file wins.
 - A root-level `Home.md` opens first; otherwise the most recently modified
@@ -398,7 +409,8 @@ Everything is plain files, safe to read, grep, sync, or delete:
 ```text
 ~/.ink/
 ├── notes/      one Markdown file per note, plus <slug>.story recordings
-└── logs/       logging.txt, one line per entry
+├── logs/       logging.txt, one line per entry
+└── share.json  your saved writer name for shared rooms
 ```
 
 Notes and recordings are written through a temporary file beside the target

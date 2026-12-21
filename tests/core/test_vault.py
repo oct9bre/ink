@@ -205,8 +205,26 @@ def test_resolve_unknown_name_reports_all_three_kinds(tmp_path: Path) -> None:
     assert "No note, directory, or vault named 'Ghost'" in str(excinfo.value)
 
 
-def test_resolve_rejects_a_non_markdown_file(tmp_path: Path) -> None:
-    other = write(tmp_path / "README.txt", "text\n")
+def test_resolve_accepts_a_plain_text_note_without_an_md_suffix(
+    tmp_path: Path,
+) -> None:
+    plain = write(tmp_path / "letter", "# Hello\n\nJust Markdown inside.\n")
+    txt = write(tmp_path / "draft.txt", "Some words\n")
+
+    for path in (plain, txt):
+        opened = resolve_open_target(
+            str(path),
+            home=tmp_path,
+            cwd=tmp_path,
+            notes_dir=tmp_path / ".ink" / "notes",
+        )
+        assert opened.note == path
+        assert opened.root == path.parent
+
+
+def test_resolve_rejects_a_binary_file(tmp_path: Path) -> None:
+    other = tmp_path / "scan.txt"
+    other.write_bytes(b"\x00\x01\x02not text\xff")
 
     with pytest.raises(VaultError) as excinfo:
         resolve_open_target(
@@ -216,7 +234,7 @@ def test_resolve_rejects_a_non_markdown_file(tmp_path: Path) -> None:
             notes_dir=tmp_path / ".ink" / "notes",
         )
 
-    assert "not a Markdown note" in str(excinfo.value)
+    assert "not a text note" in str(excinfo.value)
 
 
 def test_resolve_empty_target_is_an_error(tmp_path: Path) -> None:

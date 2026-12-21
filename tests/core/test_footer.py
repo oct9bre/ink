@@ -123,7 +123,7 @@ def test_keybar_shows_mode_position_words_and_keycap_pills(
 
     async def scenario() -> None:
         app = InkTUI()
-        async with app.run_test(size=(140, 36)) as pilot:
+        async with app.run_test(size=(170, 36)) as pilot:
             await pilot.pause()
             keybar = app.query_one("#keybar", Static)
             assert keybar.size.height == 1
@@ -138,6 +138,7 @@ def test_keybar_shows_mode_position_words_and_keycap_pills(
                 ("^S", "Save"),
                 ("^T", "Preview"),
                 ("^R", "Replay"),
+                ("F2", "Share"),
                 ("^G", "Explore"),
                 ("^P", "Cmds"),
                 ("^B", "Sidebar"),
@@ -185,7 +186,8 @@ def test_footer_fits_and_keycaps_drop_secondary_hints(ink_home: Path) -> None:
             keybar = app.query_one("#keybar", Static)
             assert keybar.content.cell_len <= 140 - 4
             assert "^G Explore" in widget_text(keybar)
-            assert "^B Sidebar" in widget_text(keybar)
+            assert "F2 Share" in widget_text(keybar)
+            assert "^B Sidebar" not in widget_text(keybar)
 
             await pilot.resize_terminal(120, 34)
             await pilot.pause(0.2)
@@ -193,9 +195,11 @@ def test_footer_fits_and_keycaps_drop_secondary_hints(ink_home: Path) -> None:
             assert keybar.content.cell_len <= 120 - 4
             assert "^N New" in plain
             assert "^T Preview" in plain
+            assert "F2 Share" in plain
             assert "^Q Quit" in plain
             assert "^B Sidebar" not in plain
             assert "^G Explore" not in plain
+            assert "^R Replay" not in plain
 
             left = app.query_one("#status-left", Static)
             right = app.query_one("#status-right", Static)

@@ -8,7 +8,21 @@ from rich.text import Text
 
 from ..core.utils import display_path
 from ..core.version import ink_version
-from .theme import CYAN, DIM, GREEN, KEY, MAGENTA, SELECTION_BG, TEXT_BRIGHT
+from .theme import (
+    DIM,
+    GREEN,
+    KEY,
+    MAGENTA,
+    SELECTION_BG,
+    SHARED_ACCENT,
+    SHARED_BADGE_BG,
+    SHARED_KEY,
+    SHARED_KEYCAP_BG,
+    SHARED_KEYCAP_EDGE,
+    SHARED_KEYCAP_KEY_BG,
+    SHARED_TEXT_BRIGHT,
+    TEXT_BRIGHT,
+)
 
 __all__ = [
     "EXPLORE_BADGE_STYLE",
@@ -20,6 +34,9 @@ __all__ = [
     "NORMAL_BADGE_STYLE",
     "REPLAY_BADGE_STYLE",
     "SHARED_BADGE_STYLE",
+    "SHARED_KEYCAP_BG",
+    "SHARED_KEYCAP_EDGE",
+    "SHARED_KEYCAP_KEY_BG",
     "display_path",
     "fitted_key_hints",
     "hint_bar",
@@ -40,7 +57,7 @@ KEYCAP_BORDER_RIGHT = "▕"
 NORMAL_BADGE_STYLE = f"bold {TEXT_BRIGHT} on {SELECTION_BG}"
 REPLAY_BADGE_STYLE = f"bold {GREEN} on #1d2b20"
 EXPLORE_BADGE_STYLE = f"bold {MAGENTA} on #291f3c"
-SHARED_BADGE_STYLE = f"bold {CYAN} on #16283a"
+SHARED_BADGE_STYLE = f"bold {SHARED_ACCENT} on {SHARED_BADGE_BG}"
 
 
 def hint_bar(hints: Iterable[tuple[str, str]]) -> Text:
@@ -54,17 +71,35 @@ def hint_bar(hints: Iterable[tuple[str, str]]) -> Text:
     return bar
 
 
-def keycap_bar(hints: Iterable[tuple[str, str]]) -> Text:
-    """A row of dark keycap pills: thin edge, bright key, muted label."""
+def keycap_bar(
+    hints: Iterable[tuple[str, str]], *, shared: bool = False
+) -> Text:
+    """A row of dark keycap pills: thin edge, bright key, muted label.
+
+    In a shared room the pills pick up Pulse's violet palette so the footer
+    belongs to the room rather than sitting in Ink's navy around it.
+    """
+    if shared:
+        pill_bg = SHARED_KEYCAP_BG
+        key_bg = SHARED_KEYCAP_KEY_BG
+        edge = SHARED_KEYCAP_EDGE
+        key_color = SHARED_TEXT_BRIGHT
+        label_color = SHARED_KEY
+    else:
+        pill_bg = KEYCAP_BG
+        key_bg = KEYCAP_KEY_BG
+        edge = KEYCAP_EDGE
+        key_color = TEXT_BRIGHT
+        label_color = KEY
     bar = Text()
     for index, (key, label) in enumerate(hints):
         if index:
             bar.append(" ")
-        bar.append(KEYCAP_BORDER_LEFT, style=f"{KEYCAP_EDGE} on {KEYCAP_BG}")
-        bar.append(key, style=f"bold {TEXT_BRIGHT} on {KEYCAP_KEY_BG}")
-        bar.append(" ", style=f"on {KEYCAP_BG}")
-        bar.append(label, style=f"{KEY} on {KEYCAP_BG}")
-        bar.append(KEYCAP_BORDER_RIGHT, style=f"{KEYCAP_EDGE} on {KEYCAP_BG}")
+        bar.append(KEYCAP_BORDER_LEFT, style=f"{edge} on {pill_bg}")
+        bar.append(key, style=f"bold {key_color} on {key_bg}")
+        bar.append(" ", style=f"on {pill_bg}")
+        bar.append(label, style=f"{label_color} on {pill_bg}")
+        bar.append(KEYCAP_BORDER_RIGHT, style=f"{edge} on {pill_bg}")
     return bar
 
 
@@ -91,6 +126,8 @@ def keybar_line(
     summary: Text,
     hints: list[tuple[int, str, str]],
     width: int,
+    *,
+    shared: bool = False,
 ) -> Text:
     """Join a keybar summary and the fitted keycap pills for ``width``."""
     bar = summary.copy()
@@ -98,5 +135,5 @@ def keybar_line(
     fitted = fitted_key_hints(hints, max(0, budget))
     if fitted:
         bar.append("  ")
-        bar.append_text(keycap_bar(fitted))
+        bar.append_text(keycap_bar(fitted, shared=shared))
     return bar
