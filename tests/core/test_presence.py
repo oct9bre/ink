@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from rich.style import Style
 from textual.widgets import Input, ListView, Static, TextArea
 
 pytest.importorskip("pulse.session")
@@ -194,6 +195,37 @@ def test_ink_hosts_a_shared_room_and_saves_for_both_authors(ink_home: Path) -> N
             await pilot.pause()
             assert "Amina" in widget_text(app.query_one("#topbar", Static))
             assert editor._remote_cursors
+            assert editor._remote_cursors[0][2] == PURPLE
+
+            # The guest's cursor blinks like Ink's own, instead of sitting
+            # as a static underscore.
+            assert editor._remote_blink_visible is True
+            assert editor._remote_blink_timer is not None
+            await wait_for(lambda: editor._remote_blink_visible is False)
+            await wait_for(lambda: editor._remote_blink_visible is True)
+
+            # While visible it paints a solid block in the writer's accent;
+            # the hidden half of the blink leaves the text untouched.
+            editor._remote_blink_timer.pause()
+            row, column, _color, _veiled = editor._remote_cursors[0]
+            offset = editor.wrapped_document.location_to_offset((row, column))
+            x = offset.x + (editor.gutter_width if editor.show_line_numbers else 0)
+            if not editor.soft_wrap:
+                x -= editor.scroll_offset.x
+            y = offset.y - editor.scroll_offset.y
+
+            def remote_cell():
+                strip = editor.render_line(y)
+                return strip.crop(x, x + 1)._segments[0].style
+
+            visible_style = remote_cell()
+            assert visible_style is not None
+            assert str(visible_style) != str(Style())
+            editor._toggle_remote_blink()
+            assert editor._remote_blink_visible is False
+            assert str(remote_cell()) != str(visible_style)
+            editor._toggle_remote_blink()
+            assert editor._remote_blink_visible is True
 
             await pilot.press("f2")
             await pilot.pause()

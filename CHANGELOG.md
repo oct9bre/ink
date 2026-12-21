@@ -56,7 +56,7 @@
   `F2 Share`. Shared rooms keep Ink's navy writing screen; joining someone
   else's note marks the room violet (badge, `guest` label and editor card
   border) while hosting keeps the cyan badge, and each remote writer's cursor
-  gets its own accent starting with purple.
+  is a blinking block in its own accent starting with purple.
 - Explicit paths to plain-text notes without a `.md` suffix (for example
   `letter` or `draft.txt`) open and can be shared as Markdown; binary files
   are still rejected. Long folder paths and filenames are elided in the middle

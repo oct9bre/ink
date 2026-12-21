@@ -24,6 +24,7 @@ from .theme import (
     CODE_BG,
     CYAN,
     DIM,
+    EDITOR_BG,
     FAINT,
     GOLD,
     GREEN,
@@ -170,9 +171,22 @@ class MarkdownTextArea(TextArea):
         Binding("ctrl+shift+c", "copy", "Copy", show=False),
     ]
 
+    REMOTE_BLINK_SECONDS = 0.5
+
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._remote_cursors: list[tuple[int, int, str, bool]] = []
+        self._remote_blink_visible = True
+        self._remote_blink_timer = None
+
+    def on_mount(self) -> None:
+        self._remote_blink_timer = self.set_interval(
+            self.REMOTE_BLINK_SECONDS,
+            self._toggle_remote_blink,
+            pause=True,
+        )
+        if self._remote_cursors:
+            self._remote_blink_timer.resume()
 
     def set_remote_cursors(
         self, cursors: list[tuple[int, int, str, bool]]
@@ -181,7 +195,9 @@ class MarkdownTextArea(TextArea):
 
         The marker is painted over the character cell under the cursor rather
         than inserted into the text, so both screens still hold one shared
-        buffer and no phantom characters leak into a copy or save.
+        buffer and no phantom characters leak into a copy or save. Like Ink's
+        own cursor it blinks; each writer's marker is a block in their accent
+        colour rather than a static underscore.
         """
         if cursors == self._remote_cursors:
             return
@@ -189,11 +205,41 @@ class MarkdownTextArea(TextArea):
         cache = getattr(self, "_line_cache", None)
         if cache is not None:
             cache.clear()
+        self._remote_blink_visible = True
+        if self._remote_blink_timer is not None:
+            if self._remote_cursors:
+                self._remote_blink_timer.resume()
+                self._remote_blink_timer.reset()
+            else:
+                self._remote_blink_timer.pause()
         self.refresh()
+
+    def _remote_cursor_offsets(self) -> list[tuple[int, int]]:
+        """Visual ``(y, x)`` for each remote cursor, clamped to the text."""
+        lines = self.text.split("\n")
+        offsets: list[tuple[int, int]] = []
+        for row, column, _color, _veiled in self._remote_cursors:
+            row = max(0, min(row, len(lines) - 1))
+            column = max(0, min(column, len(lines[row])))
+            offset = self.wrapped_document.location_to_offset((row, column))
+            offsets.append((offset.y, offset.x))
+        return offsets
+
+    def _toggle_remote_blink(self) -> None:
+        if not self._remote_cursors:
+            return
+        try:
+            if not self.screen.is_active:
+                return
+        except Exception:  # noqa: BLE001 - a timer during teardown
+            return
+        self._remote_blink_visible = not self._remote_blink_visible
+        for y, _x in self._remote_cursor_offsets():
+            self.refresh_lines(y)
 
     def render_line(self, y: int) -> Strip:
         strip = super().render_line(y)
-        if not self._remote_cursors:
+        if not self._remote_cursors or not self._remote_blink_visible:
             return strip
         scroll_x, scroll_y = self.scroll_offset
         absolute_y = scroll_y + y
@@ -208,11 +254,11 @@ class MarkdownTextArea(TextArea):
                 x -= scroll_x
             if offset.y != absolute_y or x < 0 or x >= strip.cell_length:
                 continue
-            style = (
-                Style(color=DIM, underline=True)
-                if veiled
-                else Style(color=color, bold=True, underline=True)
-            )
+            if veiled:
+                style = Style(color=DIM, underline=True)
+            else:
+                # A solid block in the writer's accent, like Ink's own cursor.
+                style = Style(color=EDITOR_BG, bgcolor=color, bold=True)
             left = strip.crop(0, x)
             cell = strip.crop(x, x + 1).apply_style(style)
             right = strip.crop(x + 1, strip.cell_length)
