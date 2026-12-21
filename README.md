@@ -338,12 +338,14 @@ your cursor (an explicit `--name` on `ink share`/`ink join` also saves it, in
 Hosting saves the note first and opens the room; joining remembers the note
 you were writing and returns to it when you leave. The top bar shows `shared`,
 the note's filename, who is here in their own accent, and the host's invite
-line until someone joins. A room uses its own violet palette across the
-chrome, editor and keycaps, distinct from Ink's navy writing screen. Each
-writer sees the other's cursor as a quiet purple underline on the character
-they are on — no typing indicators, read receipts, timers or scores. Edits are
-merged live through Pulse's session relay. Markdown stays plain throughout;
-the host saves atomically to the note's own path.
+line until someone joins. A room keeps Ink's navy writing screen: hosting
+shows the usual cyan `SHARED` badge, while joining someone else's note marks
+the room violet (badge, `guest` label and editor card border) so you can feel
+whose space you are in. Each writer sees another's cursor as a quiet coloured
+underline on the character they are on — the first is purple, further writers
+cycle through the palette — with no typing indicators, read receipts, timers
+or scores. Edits are merged live through Pulse's session relay. Markdown stays
+plain throughout; the host saves atomically to the note's own path.
 
 - **Veil** — `F2` in a room hides your edits until you reveal them again. The
   other writer sees that you are veiled and where your cursor is, not the

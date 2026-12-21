@@ -53,8 +53,10 @@
   lets you choose **Host this note** or **Join a room** with an address.
   Afterwards the name is prefilled and focus starts on the choices. Joining
   from the writing screen returns to the note you left; the keybar now shows
-  `F2 Share` and shared rooms use their own violet palette (chrome, editor,
-  keycaps), with the other writer's cursor drawn in purple.
+  `F2 Share`. Shared rooms keep Ink's navy writing screen; joining someone
+  else's note marks the room violet (badge, `guest` label and editor card
+  border) while hosting keeps the cyan badge, and each remote writer's cursor
+  gets its own accent starting with purple.
 - Explicit paths to plain-text notes without a `.md` suffix (for example
   `letter` or `draft.txt`) open and can be shared as Markdown; binary files
   are still rejected. Long folder paths and filenames are elided in the middle

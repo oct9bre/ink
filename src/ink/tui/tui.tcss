@@ -374,8 +374,8 @@ ShareScreen {
 #share-name:focus,
 #share-address:focus {
     border: round #c792ea;
-    background: #171226;
-    color: #f1ecff;
+    background: #111725;
+    color: #e7edf9;
 }
 #share-choices {
     height: auto;
@@ -386,7 +386,7 @@ ShareScreen {
     padding: 0 1;
 }
 #share-choices > ListItem.-highlight {
-    background: #291f3c;
+    background: #241d36;
     color: #f1ecff;
 }
 #share-hint {
@@ -395,93 +395,19 @@ ShareScreen {
     color: #9a8db8;
 }
 
-/* --- shared room (Pulse's violet palette) ---------------------------- */
-InkMainScreen.shared-room {
-    background: #0f0b1a;
-    color: #ded6f2;
+/* --- guest room: Ink's navy, with a quiet violet edge ---------------- */
+/* Hosting looks like ordinary Ink with the cyan shared badge. Joining   */
+/* someone else's note keeps the same navy writing screen but tints the  */
+/* badge, the word "guest" and the editor card border violet so you can  */
+/* feel whose room you are in.                                           */
+.guest-room #work_area {
+    border: round #3a2b55;
 }
-.shared-room #topbar,
-.shared-room #footer,
-.shared-room #status-line,
-.shared-room #keybar {
-    background: #0f0b1a;
-    color: #ded6f2;
+.guest-room #note-title {
+    background: #12101d;
 }
-.shared-room #sidebar {
-    background: #171226;
-    border: round #30264a;
-}
-.shared-room .panel-title {
-    background: #171226;
-    color: #9a8db8;
-}
-.shared-room #note-search {
-    border: round #30264a;
-    background: #120e1f;
-    color: #ded6f2;
-}
-.shared-room #note-search:focus {
-    border: round #50407a;
-    background: #191330;
-    color: #f1ecff;
-}
-.shared-room #note-list,
-.shared-room #note-list > ListItem {
-    background: #171226;
-}
-.shared-room #note-list > ListItem.-highlight {
-    background: #211a36;
-    color: #f1ecff;
-}
-.shared-room .note-name {
-    color: #ded6f2;
-}
-.shared-room #note-list > ListItem.-highlight .note-name {
-    color: #f1ecff;
-}
-.shared-room .note-meta,
-.shared-room #note-list > ListItem.-highlight .note-icon {
-    color: #9a8db8;
-}
-.shared-room #tag-panel {
-    border: round #30264a;
-    background: #120e1f;
-}
-.shared-room SidebarHandle {
-    background: #171226;
-    color: #30264a;
-}
-.shared-room SidebarHandle:hover {
-    background: #241b3c;
-    color: #c792ea;
-}
-.shared-room #work_area {
-    background: #130f20;
-    border: round #30264a;
-}
-.shared-room #note-title {
-    background: #130f20;
-    color: #ded6f2;
-}
-.shared-room #editor {
-    background: #130f20;
-    color: #ded6f2;
-}
-.shared-room #preview {
-    background: #130f20;
-    color: #ded6f2;
-}
-.shared-room #preview MarkdownH1 {
-    color: #c792ea;
-}
-.shared-room #preview MarkdownH2 {
-    color: #a98bd8;
-}
-.shared-room #preview MarkdownH3 {
-    color: #9ece6a;
-}
-.shared-room #preview MarkdownBlockQuote {
-    color: #9a8db8;
+.guest-room #topbar {
+    color: #d9d2ec;
 }
 
 /* --- replay ---------------------------------------------------------- */

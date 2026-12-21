@@ -10,6 +10,7 @@ pytest.importorskip("pulse.session")
 
 from ink.core.share import ShareError, load_saved_name, save_name
 from ink.tui.app import InkTUI, ShareScreen
+from ink.tui.chrome import GUEST_BADGE_STYLE, KEYCAP_BG
 from ink.tui.echo import (
     event_actor,
     load_story,
@@ -18,7 +19,7 @@ from ink.tui.echo import (
     story_path_for,
 )
 from ink.tui.presence import PresenceRoom
-from ink.tui.theme import PURPLE, SHARED_KEYCAP_BG
+from ink.tui.theme import PURPLE
 
 
 async def wait_for(predicate, *, attempts: int = 500) -> None:
@@ -169,11 +170,14 @@ def test_ink_hosts_a_shared_room_and_saves_for_both_authors(ink_home: Path) -> N
 
             editor = app.query_one("#editor", TextArea)
             assert editor.text == "Hello"
-            assert app.screen.has_class("shared-room")
-            assert editor.theme == "ink-shared"
+            # Hosting keeps Ink's navy writing screen; only the joined guest
+            # gets the violet edge and badge.
+            assert not app.screen.has_class("shared-room")
+            assert not app.screen.has_class("guest-room")
+            assert editor.theme == "ink"
             keybar = app.query_one("#keybar", Static)
             assert any(
-                SHARED_KEYCAP_BG in str(span.style)
+                KEYCAP_BG in str(span.style)
                 for span in keybar.content.spans
             )
             editor.move_cursor(editor.document.end)
@@ -444,12 +448,21 @@ def test_share_dialog_joins_a_room_and_leaving_returns_to_the_note(
                 assert app.room.mode == "guest"
                 assert app.room.name == "Hans"
                 assert app.room.note_name == "letter.md"
-                assert app.query_one("#editor", TextArea).text == "Their note"
+                editor = app.query_one("#editor", TextArea)
+                assert editor.text == "Their note"
                 assert app.current_path is None
+                assert app.screen.has_class("guest-room")
+                assert editor.theme == "ink"
+                summary = app._shared_keybar_summary_text()
+                assert str(summary.spans[0].style) == GUEST_BADGE_STYLE
+                assert "guest" in widget_text(
+                    app.query_one("#status-left", Static)
+                )
 
                 await app._close_room()
                 await pilot.pause()
                 assert app.room is None
+                assert not app.screen.has_class("guest-room")
                 assert app.current_path == mine
                 assert app.query_one("#editor", TextArea).text == "My note"
                 await pilot.press("ctrl+q")
