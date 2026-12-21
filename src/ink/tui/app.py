@@ -15,6 +15,7 @@ from typing import ClassVar
 from rich.style import Style
 from rich.text import Text
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import (
     Container,
     Horizontal,
@@ -84,6 +85,15 @@ INK_TEXTAREA_THEME = TextAreaTheme(
 )
 
 
+class InkInput(Input):
+    """Input with copy kept on Ctrl+Shift+C while Ctrl+C quits the app."""
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        *Input.BINDINGS,
+        Binding("ctrl+shift+c", "copy", "Copy", show=False),
+    ]
+
+
 class CommandPalette(ModalScreen[str | None]):
     """A small menu of the actions that matter, reachable from the keyboard."""
 
@@ -94,6 +104,7 @@ class CommandPalette(ModalScreen[str | None]):
         ("preview", "Toggle preview"),
         ("explore", "Explore links"),
         ("sidebar", "Toggle sidebar"),
+        ("help", "Help"),
         ("quit", "Quit"),
     ]
 
@@ -117,13 +128,70 @@ class CommandPalette(ModalScreen[str | None]):
             self.dismiss(None)
 
 
+class InkHelpScreen(ModalScreen[None]):
+    """The key map for the writing screen, in Ink's quiet modal style."""
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("escape,question_mark,q,f1", "dismiss", "Close"),
+        Binding("ctrl+c", "app.quit", "Quit", show=False, priority=True),
+    ]
+
+    SECTIONS: ClassVar[list[tuple[str, list[tuple[str, str]]]]] = [
+        (
+            "Writing",
+            [
+                ("Ctrl+N", "new note"),
+                ("Ctrl+S", "save note and recording"),
+                ("Ctrl+Shift+C", "copy selected text"),
+                ("Ctrl+T", "toggle rendered preview"),
+                ("Ctrl+R", "replay how the note was written"),
+                ("Ctrl+G", "explore linked notes"),
+            ],
+        ),
+        (
+            "Notes",
+            [
+                ("Ctrl+F", "search notes"),
+                ("Ctrl+B", "toggle sidebar"),
+            ],
+        ),
+        (
+            "Other",
+            [
+                ("Esc  /  Ctrl+P", "command menu"),
+                ("F1", "this help"),
+                ("Ctrl+C  /  Ctrl+Q", "quit (saves changes)"),
+            ],
+        ),
+    ]
+
+    def compose(self) -> ComposeResult:
+        with VerticalScroll(id="ink-help-box"):
+            yield Static(self._help_text(), id="ink-help-text")
+
+    def _help_text(self) -> Text:
+        text = Text()
+        for section, rows in self.SECTIONS:
+            if text.plain:
+                text.append("\n")
+            text.append(section + "\n", style=f"bold {CYAN}")
+            for key, description in rows:
+                text.append("  ")
+                text.append(f"{key:<22}", style=TEXT)
+                text.append(description + "\n", style=DIM)
+        return text
+
+    async def action_dismiss(self, result: None = None) -> None:
+        self.dismiss(result)
+
+
 class NewNoteScreen(ModalScreen[str | None]):
     """Ask for a title, then hand it back to the app to create and open."""
 
     def compose(self) -> ComposeResult:
         with Container(id="new-note-container"):
             yield Label("New note")
-            yield Input(placeholder="Title", id="new-note-title")
+            yield InkInput(placeholder="Title", id="new-note-title")
 
     def on_mount(self) -> None:
         self.query_one("#new-note-title", Input).focus()
@@ -202,16 +270,18 @@ class InkTUI(App):
     # We bring our own palette on ctrl+p; don't let Textual's shadow it.
     ENABLE_COMMAND_PALETTE = False
 
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
-        ("ctrl+b", "toggle_sidebar", "Sidebar"),
-        ("ctrl+f", "focus_search", "Search"),
-        ("ctrl+n", "new_note", "New"),
-        ("ctrl+s", "save_note", "Save"),
-        ("ctrl+r", "replay_note", "Replay"),
-        ("ctrl+t", "toggle_preview", "Preview"),
-        ("ctrl+g", "explore_note", "Explore"),
-        ("ctrl+p", "show_palette", "Commands"),
-        ("ctrl+q", "quit", "Quit"),
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("ctrl+b", "toggle_sidebar", "Sidebar"),
+        Binding("ctrl+f", "focus_search", "Search"),
+        Binding("ctrl+n", "new_note", "New"),
+        Binding("ctrl+s", "save_note", "Save"),
+        Binding("ctrl+r", "replay_note", "Replay"),
+        Binding("ctrl+t", "toggle_preview", "Preview"),
+        Binding("ctrl+g", "explore_note", "Explore"),
+        Binding("ctrl+p", "show_palette", "Commands"),
+        Binding("f1", "help", "Help"),
+        Binding("ctrl+c", "quit", "Quit", show=False, priority=True),
+        Binding("ctrl+q", "quit", "Quit"),
     ]
 
     def __init__(
@@ -252,7 +322,7 @@ class InkTUI(App):
                     Text.assemble(("▤ ", FAINT), ("NOTES", f"bold {DIM}")),
                     classes="panel-title",
                 )
-                yield Input(
+                yield InkInput(
                     placeholder="search notes...  [ctrl+f]",
                     id="note-search",
                 )
@@ -927,7 +997,11 @@ class InkTUI(App):
     def action_show_palette(self) -> None:
         self.push_screen(CommandPalette(), self._run_command)
 
+    def action_help(self) -> None:
+        self.push_screen(InkHelpScreen())
+
     def action_quit(self) -> None:
+        self._write_current_if_dirty()
         self.exit()
 
     def _run_command(self, command: str | None) -> None:
@@ -943,6 +1017,8 @@ class InkTUI(App):
             self.action_explore_note()
         elif command == "sidebar":
             self.action_toggle_sidebar()
+        elif command == "help":
+            self.action_help()
         elif command == "quit":
             self.action_quit()
 

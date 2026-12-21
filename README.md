@@ -37,7 +37,7 @@ uvx --from git+https://github.com/oct9bre/ink.git ink
 
 Inside the TUI: `Ctrl+N` new note · `Ctrl+R` replay how it was written ·
 `Ctrl+G` explore its links · `Ctrl+T` rendered preview · `Esc` commands ·
-`Ctrl+Q` quit.
+`F1` help · `Ctrl+C` / `Ctrl+Q` quit.
 
 Open a folder you already have instead of `~/.ink/notes`:
 
@@ -216,10 +216,12 @@ right. The keycap bar below has a blue `NORMAL` badge, the note's position and
 word count (`1/3: welcome.md  219 words`) and dark bordered keycap pills for
 the real shortcuts (`^N New`, `^F Find`, `^S Save`, `^T Preview`, `^R Replay`,
 `^G Explore`, `^P Cmds`, `^B Sidebar`, `^Q Quit`); lower-priority keycaps drop
-cleanly when the terminal narrows. Switching notes or quitting saves unsaved
-changes. If a note was edited outside Ink and no longer matches its
-recording, the next session starts a fresh recording from the current text
-rather than replaying something that never happened.
+cleanly when the terminal narrows. `F1` opens a quiet key-map overlay (also in
+the command palette as **Help**), `Ctrl+C` quits from any Ink screen just like
+`Ctrl+Q`, and `Ctrl+Shift+C` keeps clipboard copy for selected text. Switching
+notes or quitting saves unsaved changes. If a note was edited outside Ink and
+no longer matches its recording, the next session starts a fresh recording
+from the current text rather than replaying something that never happened.
 
 Replay and Explore reuse the same two-row footer in their own accent. Replay
 has a green `REPLAY` badge with `Space Pause`/`Resume`/`Replay`,
@@ -240,7 +242,9 @@ right of the status line. Each mode's top-bar label matches its badge colour.
 | `Ctrl+G` | Save and explore the current note's links |
 | `Ctrl+P` | Command palette |
 | `Ctrl+B` | Toggle the sidebar |
-| `Ctrl+Q` | Quit (saving unsaved changes) |
+| `F1` | Help overlay with the full key map |
+| `Ctrl+Shift+C` | Copy selected text in the editor or search box |
+| `Ctrl+C`, `Ctrl+Q` | Quit from any Ink screen (saving unsaved changes) |
 
 Replay opens in the same quiet chrome: a card with the note title and a slim
 progress bar, and a green `REPLAY` footer. Its status line shows the note
@@ -250,8 +254,9 @@ as coloured source by default; `Ctrl+T` toggles a rendered Markdown preview
 and back (the footer keycap changes to `^T Source`), so you can watch either
 the syntax or the finished page, and switch mid-replay. Replay keys: `Space`
 pause/resume (restarts when finished), `←`/`→` seek ten events, `r` restart,
-`Ctrl+T` toggle rendered preview, `q`/`Esc` close. It needs an interactive
-terminal and refuses to start when piped.
+`Ctrl+T` toggle rendered preview, `q`/`Esc` close. `Ctrl+C` quits Ink from
+Replay as well. It needs an interactive terminal and refuses to start when
+piped.
 
 *Replay began with a question: what if someone could experience the exact
 moment a note was born?* Instead of reading memories, relive them. A screen

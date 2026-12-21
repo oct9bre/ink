@@ -543,11 +543,13 @@ ExploreMapScreen {
     text-align: right;
 }
 
-ExploreHelpScreen {
+ExploreHelpScreen,
+InkHelpScreen {
     align: center middle;
     background: #0e1117 70%;
 }
-#explore-help-box {
+#explore-help-box,
+#ink-help-box {
     width: 62;
     max-width: 90%;
     height: auto;
@@ -556,7 +558,8 @@ ExploreHelpScreen {
     background: #151a24;
     padding: 1 2;
 }
-#explore-help-text {
+#explore-help-text,
+#ink-help-text {
     width: 100%;
     height: auto;
 }

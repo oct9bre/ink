@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import re
 import zlib
+from typing import ClassVar
 
 from rich.style import Style
 from rich.text import Text
+from textual.binding import Binding
 from textual.widgets import TextArea
 
 from ..core.soul_markup import mask_soul_markup
@@ -159,6 +161,13 @@ def _byte_offset(line: str, column: int) -> int:
 
 class MarkdownTextArea(TextArea):
     """A TextArea whose highlights are computed from Markdown syntax."""
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        *TextArea.BINDINGS,
+        # Ctrl+C belongs to quitting the app; keep clipboard copy on the
+        # terminal-standard chord.
+        Binding("ctrl+shift+c", "copy", "Copy", show=False),
+    ]
 
     def _build_highlight_map(self) -> None:
         line_cache = getattr(self, "_line_cache", None)

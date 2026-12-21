@@ -4,6 +4,13 @@
 
 ### Changed
 
+- TUI keys now behave the way a terminal user expects: `Ctrl+C` quits from
+  every Ink screen (editor, command palette, title prompt, Replay, Explore and
+  help) and saves unsaved changes before exiting. `F1` opens a quiet key-map
+  overlay matching Explore's help panel, and the command palette gained a
+  **Help** entry; `?` still types into the note. Replay and standalone mode
+  screens share the same quit binding. Clipboard copy moves to the
+  terminal-standard `Ctrl+Shift+C` in the editor, search box and title prompt.
 - Packaging: the sibling dependencies (`recho-cli`, `shard`, and the optional
   `soul-cli`) are pinned to reviewed commits instead of floating on their
   default branches, so a fresh install resolves the revisions Ink was tested

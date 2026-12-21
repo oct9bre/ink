@@ -12,11 +12,12 @@ from textual.widgets import Input, Label, ListView, Markdown, Static, TextArea
 from ink.tui.app import (
     INK_TEXTAREA_THEME,
     CommandPalette,
+    InkHelpScreen,
     InkTUI,
     NewNoteScreen,
     SidebarHandle,
 )
-from ink.tui.replay import ReplayScreen, format_time
+from ink.tui.replay import ReplayApp, ReplayScreen, format_time
 from ink.tui.theme import GREEN, SELECTION_BG, TEXT_BRIGHT
 
 
@@ -177,6 +178,161 @@ def test_command_palette_opens_and_runs_save(ink_home: Path) -> None:
 
             assert not isinstance(app.screen, CommandPalette)
             assert note.read_text(encoding="utf-8") == "Text!"
+
+    asyncio.run(scenario())
+
+
+def test_ctrl_c_quits_and_saves_unsaved_note(ink_home: Path) -> None:
+    note = write_note(ink_home, "unsaved.md", "Start")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("!")
+            await pilot.pause()
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert not app.is_running
+
+    asyncio.run(scenario())
+
+    assert note.read_text(encoding="utf-8") == "Start!"
+    assert StoryStorage.load(note.with_suffix(".story")).final_text == "Start!"
+
+
+def test_ctrl_c_quits_from_new_note_prompt_and_command_palette(
+    ink_home: Path,
+) -> None:
+    write_note(ink_home, "modal.md", "hello")
+
+    async def from_new_note_prompt() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+n")
+            await pilot.pause()
+            assert isinstance(app.screen, NewNoteScreen)
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert not app.is_running
+
+    async def from_command_palette() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            await pilot.press("ctrl+p")
+            await pilot.pause()
+            assert isinstance(app.screen, CommandPalette)
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert not app.is_running
+
+    asyncio.run(from_new_note_prompt())
+    asyncio.run(from_command_palette())
+
+
+def test_ctrl_c_quits_from_replay_screen(ink_home: Path) -> None:
+    note = write_note(ink_home, "replay.md", "Hello")
+    story = Story(
+        header=StoryHeader(title="replay", initial_text="Hello"),
+        events=[],
+    )
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            app.push_screen(ReplayScreen(note, story))
+            await pilot.pause()
+            assert isinstance(app.screen, ReplayScreen)
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert not app.is_running
+
+    asyncio.run(scenario())
+
+
+def test_ctrl_shift_c_copies_selection_without_quitting(ink_home: Path) -> None:
+    write_note(ink_home, "copy.md", "hello")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            editor = app.query_one("#editor", TextArea)
+            editor.select_all()
+            await pilot.pause()
+            assert editor.selected_text == "hello"
+
+            await pilot.press("ctrl+shift+c")
+            await pilot.pause()
+            assert app.clipboard == "hello"
+            assert app.is_running
+            assert editor.text == "hello"
+
+    asyncio.run(scenario())
+
+
+def test_ctrl_c_quits_standalone_replay(ink_home: Path) -> None:
+    note = write_note(ink_home, "replay.md", "Hello")
+    story = Story(
+        header=StoryHeader(title="replay", initial_text="Hello"),
+        events=[],
+    )
+
+    async def scenario() -> None:
+        app = ReplayApp(note, story)
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            assert isinstance(app.screen, ReplayScreen)
+            await pilot.press("ctrl+c")
+            await pilot.pause()
+            assert not app.is_running
+
+    asyncio.run(scenario())
+
+
+def test_f1_and_command_menu_open_help(ink_home: Path) -> None:
+    write_note(ink_home, "keys.md", "text")
+
+    async def scenario() -> None:
+        app = InkTUI()
+        async with app.run_test(size=(140, 36)) as pilot:
+            await pilot.pause()
+            editor = app.query_one("#editor", TextArea)
+
+            # `?` belongs to the note, not to the help overlay.
+            await pilot.press("?")
+            await pilot.pause()
+            assert editor.text.endswith("?")
+            assert not isinstance(app.screen, InkHelpScreen)
+
+            await pilot.press("f1")
+            await pilot.pause()
+            assert isinstance(app.screen, InkHelpScreen)
+            help_text = widget_text(app.screen.query_one("#ink-help-text", Static))
+            assert "Writing" in help_text
+            assert "Ctrl+C  /  Ctrl+Q" in help_text
+            assert "F1" in help_text
+            assert "command menu" in help_text
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert not isinstance(app.screen, InkHelpScreen)
+
+            await pilot.press("escape")
+            await pilot.pause()
+            assert isinstance(app.screen, CommandPalette)
+            for _ in range(6):
+                await pilot.press("down")
+            await pilot.press("enter")
+            await pilot.pause()
+            assert isinstance(app.screen, InkHelpScreen)
+
+            await pilot.press("q")
+            await pilot.pause()
+            assert not isinstance(app.screen, InkHelpScreen)
 
     asyncio.run(scenario())
 

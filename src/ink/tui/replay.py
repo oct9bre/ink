@@ -18,6 +18,7 @@ from typing import ClassVar
 from recho import Replayer, Story
 from rich.text import Text
 from textual.app import App, ComposeResult
+from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import Resize
 from textual.screen import Screen
@@ -63,14 +64,15 @@ class ReplayScreen(Screen[None]):
 
     CSS_PATH = "tui.tcss"
 
-    BINDINGS: ClassVar[list[tuple[str, str, str]]] = [
-        ("space", "toggle_pause", "Pause"),
-        ("left", "seek_back", "−10"),
-        ("right", "seek_forward", "+10"),
-        ("r", "restart", "Restart"),
-        ("ctrl+t", "toggle_preview", "Preview"),
-        ("q", "close", "Close"),
-        ("escape", "close", "Close"),
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("space", "toggle_pause", "Pause"),
+        Binding("left", "seek_back", "−10"),
+        Binding("right", "seek_forward", "+10"),
+        Binding("r", "restart", "Restart"),
+        Binding("ctrl+t", "toggle_preview", "Preview"),
+        Binding("q", "close", "Close"),
+        Binding("escape", "close", "Close"),
+        Binding("ctrl+c", "app.quit", "Quit", show=False, priority=True),
     ]
 
     def __init__(self, note_path: Path, story: Story, standalone: bool = False) -> None:
