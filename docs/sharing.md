@@ -12,12 +12,19 @@ ink share "First Thought" --name Hans --port 5000 --bind 127.0.0.1
 ink join 192.168.1.20:4747 --name Amina
 ```
 
+`ink share` accepts a note title from `~/.ink/notes`, a note path, or a note
+inside a vault, but never a directory. Options are `--port`/`-p` (1–65535,
+default `4747`), `--bind` (default `0.0.0.0`) and `--name`/`-n`. `ink join`
+takes the host's `HOST[:PORT]` address and `--name`/`-n`.
+
 Inside the TUI, `F2` (the `F2 Share` keycap or **Share note** in the palette)
 opens a small dialog: the first time it asks for the name people see beside
 your cursor (an explicit `--name` on `ink share`/`ink join` also saves it, in
 `~/.ink/share.json`), then you choose **Host this note** or **Join a room**.
-Hosting saves the note first and opens the room; joining remembers the note you
-were writing and returns to it when you leave. The top bar shows `shared`, the
+Hosting saves the note first and opens the room; joining asks for the host's
+address, remembers the note you were writing and returns to it when you leave.
+In a room the sidebar, right panel and preview are hidden so the one page has
+the screen. The top bar shows `shared`, the
 note's filename, who is here in their own accent, and the host's invite line
 until someone joins. A room keeps Ink's navy writing screen: hosting shows the
 usual cyan `SHARED` badge, while joining someone else's note marks the room

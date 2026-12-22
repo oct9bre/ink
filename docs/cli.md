@@ -1,5 +1,23 @@
 # CLI reference
 
+## Opening
+
+```bash
+ink                              # TUI in a terminal; help when piped
+ink tui                          # launch the TUI explicitly
+ink open                         # same as bare ink
+ink open "Meeting Notes"         # open a note from ~/.ink/notes
+ink open "Study Vault"           # open a vault or directory in place
+```
+
+Bare `ink` opens the TUI when stdin and stdout are terminals, and prints help
+when piped. `ink <target>` is shorthand for `ink open <target>`. A target can be
+an existing directory, a vault name, a note path, or a note title in
+`~/.ink/notes`; see [Vaults](tui.md#vaults) for resolution rules.
+
+For your shell, `ink --install-completion` installs tab completion and
+`ink --show-completion` prints the script without installing it.
+
 ## Notes
 
 ```bash
@@ -7,7 +25,7 @@ ink note new "Meeting Notes"     # create and open in $EDITOR (or Ink)
 ink note edit "Meeting Notes"    # open an existing note
 ink note read "Meeting Notes"    # render it in the terminal
 ink note list                    # every note, as a quiet card
-ink note delete "Meeting Notes"  # asks first; --yes/--no bypass the prompt
+ink note delete "Meeting Notes"  # asks first; --yes / -y skips the prompt
 ink note glow "Meeting Notes"    # render with glow, if installed
 ink note select                  # pick one with fzf, if installed
 ink note replay "Meeting Notes"  # watch how the note was written
@@ -17,9 +35,13 @@ ink open "Study Vault"           # open a directory or vault in the TUI
 
 Titles become filenames: `Meeting Notes` → `meeting-notes.md`. Accents are
 folded, so `Café Résumé` → `cafe-resume.md`. `note new` and `note edit` need an
-interactive terminal; they open your editor, or the note in Ink's TUI when no
-external editor is available. `note delete` refuses to run non-interactively
-unless given `--yes`.
+interactive terminal; `note new` creates a blank note, or opens the existing
+note if that filename is already there, in your editor or the note in Ink's TUI
+when no external editor is available. `note delete` refuses to run
+non-interactively unless given `--yes` (`-y`).
+
+`note replay` needs an interactive terminal and an existing, non-empty `.story`
+recording beside the note; otherwise it exits 1.
 
 `note new` and `note edit` use `$VISUAL`, then `$EDITOR`; if neither is set,
 Ink looks for `nvim`, `vim`, `nano` or `vi`, and falls back to its own TUI editor

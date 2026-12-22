@@ -18,8 +18,11 @@ deep-navy background:
 - **Sidebar** — `▤ NOTES` heading, a bordered search box (`Ctrl+F`) that filters
   by title, content and tags, and notes newest first with a file marker, their
   time and tinted `#tag` chips. A separate `◈ TAGS` card sits at the bottom.
-  Tags are `#hashtags` in note text; headings, code and Soul directive
-  options/colour values are ignored. Drag the divider to resize the sidebar.
+  Space-separated search words must all match; matching covers the filename,
+  tags and note text. Tags are `#hashtags` in note text, deduplicated
+  case-insensitively; headings, code and Soul directive options/colour values
+  are ignored. Drag the divider to resize the sidebar, and choose a note with
+  the keyboard or mouse to open it.
 - **Editor** — the `MarkdownTextArea`, with the note's filename above it.
   Markdown headings, `#tags`, `[[wikilinks]]`, links, task markers, inline code
   and emphasis are colour-highlighted through a custom `TextAreaTheme`; the
@@ -27,18 +30,22 @@ deep-navy background:
   notes, the rendered preview, replay and help scroll with a one-cell hairline
   bar: a faint track and a quiet thumb that brightens on hover and drag instead
   of Textual's generic block scrollbar. `Ctrl+T` switches to a rendered Markdown
-  preview and back (the footer hint becomes `Edit`). Rendered previews hide
-  Soul's `::: fade ...` fences and `[fade:...]...[/fade]` inline tags, showing
-  their prose without the markup or colour options; the editor and Replay
-  source still show the raw note. Every edit is recorded through the
-  `recho-cli` engine as an event with its position and timing, stored beside the
-  note as `<slug>.story`. Replay shows the note being written again — the
-  pauses included.
+  preview and back (the footer hint becomes `Edit`). The preview scrolls with
+  `↑`/`↓` (or `j`/`k`), `PageUp`/`PageDown` (or `Space`), and `Home`/`End`;
+  Markdown tables use Ink's palette, preserve left/centre/right column
+  alignment and show a hairline frame. Rendered previews hide Soul's
+  `::: fade ...` fences and `[fade:...]...[/fade]` inline tags, showing their
+  prose without the markup or colour options; the editor and Replay source
+  still show the raw note. Every edit is recorded through the `recho-cli`
+  engine as an event with its position and timing, stored beside the note as
+  `<slug>.story`. Replay shows the note being written again — the pauses
+  included.
 - **Right column** — `QUICK METADATA` (created/modified dates and
   `Word Count: N words`), `LINKED NOTES` (a small node-link glyph graph of notes
-  referenced by `[[wikilinks]]` or local `.md` links; resolved nodes are solid,
-  missing ones hollow), and `OUTLINE` (a Markdown heading outline). Hidden below
-  110 columns.
+  referenced by `[[wikilinks]]` or local `.md` links; wikilink aliases and
+  `#headings` resolve to the note, while URLs are ignored; resolved nodes are
+  solid, missing ones hollow), and `OUTLINE` (a Markdown heading outline). Hidden
+  below 110 columns.
 
 The top bar shows the pencil mark, version, notes directory and whether the
 current note is saved or edited. Above the keycaps, a thin status line shows the
@@ -52,7 +59,9 @@ cleanly when the terminal narrows. `F1` opens a quiet key-map overlay (also in
 the command palette as **Help**), `Ctrl+C` copies selected text and otherwise
 quits from any Ink screen just like `Ctrl+Q` (most terminals cannot tell
 `Ctrl+Shift+C` from `Ctrl+C`, so both chords copy when there is a selection).
-Switching notes or quitting saves unsaved changes. If a note was edited outside
+Long folder paths and filenames are elided in the middle in the top bar, title
+and status line so one line never wraps the layout. Switching notes or quitting
+saves unsaved changes. If a note was edited outside
 Ink and no longer matches its recording, the next session starts a fresh
 recording from the current text rather than replaying something that never
 happened.
@@ -81,6 +90,11 @@ Each mode's top-bar label matches its badge colour.
 | `Ctrl+Shift+C` | Copy selected text in the editor or search box |
 | `Ctrl+C` | Copy selected text; with no selection, quit (saving changes) |
 | `Ctrl+Q` | Quit from any Ink screen (saving unsaved changes) |
+
+`Esc` or `Ctrl+P` opens the command palette: **New note**, **Save note**,
+**Replay note**, **Toggle preview**, **Explore links**, **Share note**,
+**Toggle sidebar**, **Help**, and **Quit**. `F1` opens the same key map as the
+help overlay; `Esc`/`q`/`?`/`F1` closes it.
 
 ## Replay
 
@@ -151,8 +165,11 @@ visited position, word count and the reader shortcuts.
 | `s` / `Space` | Replay with Soul / skip playback (when installed) |
 | `q` / `Esc` | Return to Ink (or quit standalone Explore) |
 
-`ink explore` needs an interactive terminal. It exits 1 when the named note or
-the notes directory is missing.
+The map (`Tab`), help (`?`) and Explore itself close their overlays with
+`Esc`/`q`; the map closes with `Tab` as well. The map marks visited rooms,
+unvisited exits and where you are, and reports how many rooms have been
+visited. `ink explore` needs an interactive terminal. It exits 1 when the
+named note or the notes directory is missing.
 
 ## Vaults
 
