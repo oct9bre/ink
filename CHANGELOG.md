@@ -15,7 +15,11 @@
 - Packaging: the sibling dependencies (`recho-cli`, `shard`, and the optional
   `soul-cli`) are pinned to reviewed commits instead of floating on their
   default branches, so a fresh install resolves the revisions Ink was tested
-  with. `pyproject.toml` now carries repository, issue and changelog URLs.
+  with. Pulse (`pulse-cli`) is now published at
+  `github.com/oct9bre/pulse-cli` and pinned as a regular Ink dependency too, so
+  a fresh install includes the shared-room engine and `ink share` / `ink join`
+  work without a separate Pulse install. `pyproject.toml` now carries
+  repository, issue and changelog URLs.
   The README opens with a quick start, a short "what makes it different" list
   and the TUI screenshot, and the right-column section uses the panel's actual
   labels.

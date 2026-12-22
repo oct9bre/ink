@@ -18,9 +18,9 @@ different:
   folder) in place.
 - **Plain files** — no database and no lock-in; notes are plain Markdown
   files, and an explicitly opened text file without a `.md` suffix works too.
-- **Shared rooms** — when `pulse-cli` is installed, open one note as a live
-  room for two writers: each can edit, veil their unfinished words, and the
-  host saves the converged Markdown and a story naming both authors.
+- **Shared rooms** — Pulse is installed with Ink, so one note can open as a
+  live room for two writers: each can edit, veil their unfinished words, and
+  the host saves the converged Markdown and a story naming both authors.
 
 ## Quick start
 
@@ -323,10 +323,11 @@ the notes directory is missing.
 
 ## Shared rooms
 
-If [Pulse](https://github.com/oct9bre/pulse-cli) is installed, Ink can open
-one note as a room where two people write the same Markdown page together.
-Pulse is an optional door: without it Ink works exactly as before, offline,
-and `ink share` / `ink join` say what is missing.
+[Pulse](https://github.com/oct9bre/pulse-cli) is installed with Ink, so
+`ink share` opens one note as a room where two people write the same Markdown
+page together. Ink still checks at runtime: when Pulse cannot be imported (for
+example in a source checkout without dependencies) Ink works exactly as
+before, offline, and `ink share` / `ink join` say what is missing.
 
 ```bash
 ink share "First Thought"            # host the note; prints an invite line

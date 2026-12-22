@@ -29,6 +29,7 @@ dependencies = [
     # install resolves to the versions Ink was tested with.
     "recho-cli @ git+https://github.com/oct9bre/recho-cli.git@028c10abc4c8b45e92dd53db861062ef3fa38198",
     "shard @ git+https://github.com/oct9bre/shard-cli.git@647484ae188f7ca096c68c32fba30fc2b2e80d53",
+    "pulse-cli @ git+https://github.com/oct9bre/pulse-cli.git@f1632c2a61f095cf38646b1af88b238b0c3be344",
 ]
 
 [project.optional-dependencies]
