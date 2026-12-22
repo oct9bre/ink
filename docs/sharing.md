@@ -9,7 +9,7 @@ offline, and `ink share` / `ink join` say what is missing.
 ```bash
 ink share "First Thought"            # host the note; prints an invite line
 ink share "First Thought" --name Hans --port 5000 --bind 127.0.0.1
-ink join 192.168.1.20:4747 --name Amina
+ink join 192.168.1.20:4747 --name Hans
 ```
 
 `ink share` accepts a note title from `~/.ink/notes`, a note path, or a note

@@ -82,7 +82,7 @@ One note can open as a live room for two writers:
 
 ```bash
 ink share "First Thought"         # host; prints an invite line
-ink join 192.168.1.20:4747 --name Amina
+ink join 192.168.1.20:4747 --name Hans
 ```
 
 Both writers can edit and `F2` veils unfinished words; the host saves the
