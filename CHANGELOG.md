@@ -18,7 +18,8 @@
   with. Pulse (`pulse-cli`) is now published at
   `github.com/oct9bre/pulse-cli` and pinned as a regular Ink dependency too, so
   a fresh install includes the shared-room engine and `ink share` / `ink join`
-  work without a separate Pulse install. `pyproject.toml` now carries
+  work without a separate Pulse install. Pulse's pinned release is lint-clean
+  and supports Python 3.10+, matching Ink itself. `pyproject.toml` now carries
   repository, issue and changelog URLs.
   The README opens with a quick start, a short "what makes it different" list
   and the TUI screenshot, and the right-column section uses the panel's actual
