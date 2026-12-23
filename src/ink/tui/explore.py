@@ -14,14 +14,13 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, ClassVar
 
 from rich.console import Console
-from rich.style import Style
-from rich.text import Span, Text
+from rich.text import Text
 from shard.core.graph import Engine
+from shard.core.markup import strip_soul_markup
 from shard.core.models import Direction
 from shard.tui.soul import (
     PLAYBACK_SPEED,
@@ -49,7 +48,6 @@ from textual.screen import ModalScreen
 from textual.widgets import Static
 
 from ..core.config import Config
-from ..core.soul_markup import strip_soul_markup
 from ..core.vault import note_paths
 from .chrome import EXPLORE_BADGE_STYLE, display_path, keybar_line
 from .context import format_clock, word_count
@@ -345,65 +343,6 @@ class ExploreMapScreen(ModalScreen[None]):
         self.dismiss(result)
 
 
-def _resolve_style(console: Console, name: str) -> Style:
-    """Resolve a Soul semantic style, tolerating inline directive names."""
-    try:
-        return console.get_style(name)
-    except Exception:  # noqa: BLE001 - unknown inline tags stay plain text
-        return Style()
-
-
-def _resolve_screen(screen: Text, console: Console) -> Text:
-    resolved = Text(screen.plain)
-    if screen.style:
-        resolved.style = _resolve_style(console, screen.style)
-    for span in screen.spans:
-        style = _resolve_style(console, span.style) if span.style else Style()
-        resolved.spans.append(Span(span.start, span.end, style))
-    return resolved
-
-
-class _ExploreSoulOutput(SoulOutput):
-    """SoulOutput whose frames tolerate inline tags without a theme style.
-
-    Soul marks an inline directive such as ``[fade]...[/fade]`` inside a
-    paragraph with a ``soul.fade`` span. There is no theme entry for that
-    marker (the prose renders without animation), and Shard's own resolver
-    raises MissingStyle on it. Resolve unknown styles to plain text instead.
-    """
-
-    def _screen(self) -> Text:
-        screen = Text()
-        lines = list(self.lines)
-        if self.current.plain or not lines:
-            lines.append(self.current)
-        for index, line in enumerate(lines):
-            if index:
-                screen.append("\n")
-            screen.append_text(line)
-        return _resolve_screen(screen, self.console)
-
-
-class _SoulHost:
-    """Bridge ``SoulOutput``'s app contract to an ExploreScreen inside any App."""
-
-    def __init__(self, screen: ExploreScreen) -> None:
-        self._screen = screen
-        self._app = screen.app
-
-    @property
-    def generation(self) -> int:
-        return self._screen.generation
-
-    def show_output(self, stage: SoulStage, screen: Text, generation: int) -> None:
-        self._screen.show_output(stage, screen, generation)
-
-    def call_from_thread(
-        self, callback: Callable[..., Any], *args: Any, **kwargs: Any
-    ) -> Any:
-        return self._app.call_from_thread(callback, *args, **kwargs)
-
-
 class ExploreScreen(ModalScreen[None]):
     """A full-screen Shard reader over the current note's linked component."""
 
@@ -669,9 +608,8 @@ class ExploreScreen(ModalScreen[None]):
         """Paint an output frame only if its playback is still current."""
         if generation != self._generation:
             return
-        # SoulStage.show(..., follow=True) asks the running App for
-        # follow_output(); Explore is a screen inside Ink or ExploreApp, so
-        # follow from here where the scroller lives.
+        # Explore is a screen inside Ink or ExploreApp, so it follows the
+        # scroller itself instead of relying on the running App's helper.
         stage.show(screen)
         if self._playing:
             self.follow_output()
@@ -715,8 +653,7 @@ class ExploreScreen(ModalScreen[None]):
             self._show_fallback(content, str(exc))
             return
 
-        host = _SoulHost(self)
-        output = _ExploreSoulOutput(host, stage, console, generation)
+        output = SoulOutput(self, stage, console, generation)
         context = RenderContext(
             output=output,
             theme=SHARD_SOUL_THEME,
@@ -744,7 +681,7 @@ class ExploreScreen(ModalScreen[None]):
         self._playing = True
         self._render_status()
         self.run_worker(
-            lambda: self._run_playback(document, context, generation, host),
+            lambda: self._run_playback(document, context, generation),
             thread=True,
             group="explore-soul-playback",
             exclusive=True,
@@ -755,7 +692,6 @@ class ExploreScreen(ModalScreen[None]):
         document: Document,
         context: RenderContext,
         generation: int,
-        host: _SoulHost,
     ) -> None:
         try:
             play_document(document, context)
@@ -763,13 +699,13 @@ class ExploreScreen(ModalScreen[None]):
             return
         except Exception as exc:  # noqa: BLE001 - a bad effect must not kill Ink
             try:
-                host.call_from_thread(self._playback_failed, str(exc), generation)
+                self.app.call_from_thread(self._playback_failed, str(exc), generation)
             except Exception:  # noqa: BLE001 - the app may be closing
                 return
             return
-        if generation == host.generation:
+        if generation == self._generation:
             try:
-                host.call_from_thread(self._finish_playback, generation)
+                self.app.call_from_thread(self._finish_playback, generation)
             except Exception:  # noqa: BLE001 - the app may be closing
                 return
 

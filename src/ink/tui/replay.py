@@ -17,6 +17,7 @@ from typing import ClassVar
 
 from recho import Replayer, Story
 from rich.text import Text
+from shard.core.markup import strip_soul_markup
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -24,7 +25,6 @@ from textual.events import Resize
 from textual.screen import Screen
 from textual.widgets import Static
 
-from ..core.soul_markup import strip_soul_markup
 from .chrome import (
     REPLAY_BADGE_STYLE,
     display_path,

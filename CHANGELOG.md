@@ -4,6 +4,12 @@
 
 ### Changed
 
+- Ink now uses the shared engines directly instead of carrying private copies:
+  Soul markup stripping and masking come from `shard.core.markup`, Explore uses
+  Shard's host-neutral `SoulStage` and `SoulOutput` without adapter classes,
+  and story sidecars save through Recho's atomic `StoryStorage` with
+  `authors`/`actor` as first-class fields (Ink's `.story` files stay
+  compatible).
 - TUI keys now behave the way a terminal user expects: `Ctrl+C` copies
   selected text and otherwise quits from every Ink screen (editor, command
   palette, title prompt, Replay, Explore and help), saving unsaved changes

@@ -15,11 +15,11 @@ from typing import ClassVar
 from rich.segment import Segment
 from rich.style import Style
 from rich.text import Text
+from shard.core.markup import mask_soul_markup
 from textual.binding import Binding
 from textual.strip import Strip
 from textual.widgets import TextArea
 
-from ..core.soul_markup import mask_soul_markup
 from .theme import (
     BLUE,
     CODE_BG,

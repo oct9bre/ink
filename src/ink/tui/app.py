@@ -16,6 +16,7 @@ from typing import ClassVar
 
 from rich.style import Style
 from rich.text import Text
+from shard.core.markup import strip_soul_markup
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import (
@@ -33,7 +34,6 @@ from textual.widgets.text_area import TextAreaTheme
 from ..core import share as share_core
 from ..core.config import Config
 from ..core.models import Note
-from ..core.soul_markup import strip_soul_markup
 from ..core.storage import Storage, atomic_write_text
 from ..core.utils import compact_path, elide_middle
 from ..core.vault import iter_notes, note_filename, start_note

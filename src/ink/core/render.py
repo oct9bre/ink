@@ -27,6 +27,7 @@ from rich.syntax import PygmentsSyntaxTheme
 from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
+from shard.core.markup import strip_soul_markup
 
 from .palette import (
     BLUE,
@@ -46,7 +47,6 @@ from .palette import (
     TEXT,
     YELLOW,
 )
-from .soul_markup import strip_soul_markup
 from .utils import display_path, safe_terminal_text
 
 #: Markdown in the terminal should look like the TUI preview, not like Rich's

@@ -42,8 +42,8 @@ path.
   in between.
 - **Whose hand** — both writers can edit and veil. Replay for a shared note
   shows both names in the title and the writer behind each event in the status
-  line, using the optional `authors`/`actor` fields Ink adds to the `.story`
-  sidecar (other readers ignore them).
+  line, using Recho's `authors`/`actor` story fields (readers that do not know
+  them ignore them).
 - **Long names** — a long folder path or filename is elided in the middle in
   the top bar, title and status line so one line never wraps the layout.
 - **Guest** — a guest is never told the host's filesystem path and writes

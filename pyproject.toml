@@ -27,8 +27,8 @@ dependencies = [
     # The sibling tools are installed from GitHub because their package names
     # are not available on PyPI. Pin them to reviewed commits so a fresh
     # install resolves to the versions Ink was tested with.
-    "recho-cli @ git+https://github.com/oct9bre/recho-cli.git@028c10abc4c8b45e92dd53db861062ef3fa38198",
-    "shard @ git+https://github.com/oct9bre/shard-cli.git@647484ae188f7ca096c68c32fba30fc2b2e80d53",
+    "recho-cli @ git+https://github.com/oct9bre/recho-cli.git@7fcdf54a389e32aba943e79d762fc7fa60707556",
+    "shard @ git+https://github.com/oct9bre/shard-cli.git@ea6fb81f62ec0d6ab1758c98074bcfacc541e02f",
     "pulse-cli @ git+https://github.com/oct9bre/pulse-cli.git@1b53b47e659f88ac12364e0f69ec39d6e3f72e2b",
 ]
 
