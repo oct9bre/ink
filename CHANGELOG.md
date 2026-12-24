@@ -59,6 +59,14 @@
 
 ### Added
 
+- Zen mode (`Alt+Z`, or the **Zen mode** palette entry): the page is the only
+  thing left. The sidebar, context pane, note title, top bar and footer all
+  disappear, the editor drops its card for a centred 78-column measure on the
+  page background, and every paragraph except the one holding the cursor fades
+  out. `Ctrl+T` still switches to the rendered preview, which now reads as a
+  plain page; `Alt+Z` leaves, or `Esc` twice within a second, like VS Code's
+  Zen Mode. Shared rooms keep their chrome.
+
 - `F2` in the writing screen now opens a share dialog instead of starting a
   room straight away: the first time it asks for your writer name (saved to
   `~/.ink/share.json`; `--name` on `ink share`/`ink join` saves it too), then

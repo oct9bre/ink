@@ -10,7 +10,7 @@ from shard.core.models import Direction
 from shard.tui.soul import SOUL_AVAILABLE
 from textual.widgets import Static, TextArea
 
-from ink.tui.app import InkTUI
+from ink.tui.app import CommandPalette, InkTUI
 from ink.tui.explore import (
     ExploreApp,
     ExploreBody,
@@ -131,7 +131,10 @@ def test_command_palette_opens_explore(ink_home: Path) -> None:
             await pilot.pause()
             await pilot.press("ctrl+p")
             await pilot.pause(0.1)
-            for _ in range(4):
+            explore_index = [
+                name for name, _ in CommandPalette.COMMANDS
+            ].index("explore")
+            for _ in range(explore_index):
                 await pilot.press("down")
             await pilot.press("enter")
             await pilot.pause(0.2)

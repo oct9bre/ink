@@ -641,3 +641,32 @@ InkHelpScreen {
     width: 100%;
     height: auto;
 }
+
+/* --- zen mode --------------------------------------------------------- */
+/* The page is the only thing left: no chrome, a centred measure, no card. */
+Screen.zen #topbar,
+Screen.zen #footer,
+Screen.zen #sidebar,
+Screen.zen SidebarHandle,
+Screen.zen #right-panel,
+Screen.zen #note-title {
+    display: none;
+}
+Screen.zen #main-panes {
+    align: center top;
+    padding: 1 2;
+}
+Screen.zen #work_area {
+    width: 1fr;
+    height: 1fr;
+    max-width: 78;
+    margin: 0;
+    background: #0e1117;
+    border: none;
+}
+Screen.zen #editor {
+    background: #0e1117;
+}
+Screen.zen #preview {
+    background: #0e1117;
+}

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import zlib
+from collections.abc import Sequence
 from typing import ClassVar
 
 from rich.segment import Segment
@@ -162,6 +163,32 @@ def _byte_offset(line: str, column: int) -> int:
     return len(line[:column].encode("utf-8"))
 
 
+#: Zen mode fades everything outside the paragraph being written.
+ZEN_DIM_STYLE = Style(dim=True)
+
+
+def zen_paragraph_rows(lines: Sequence[str], row: int) -> tuple[int, int]:
+    """Document rows ``[start, end)`` of the paragraph holding ``row``.
+
+    A paragraph is a run of consecutive non-blank lines. A blank line is its
+    own one-row paragraph, so the prose around it stays faded until you type.
+    """
+    row = max(0, min(row, len(lines) - 1))
+
+    def blank(index: int) -> bool:
+        return not lines[index].strip()
+
+    if blank(row):
+        return row, row + 1
+    start = row
+    while start > 0 and not blank(start - 1):
+        start -= 1
+    end = row + 1
+    while end < len(lines) and not blank(end):
+        end += 1
+    return start, end
+
+
 class MarkdownTextArea(TextArea):
     """A TextArea whose highlights are computed from Markdown syntax."""
 
@@ -174,12 +201,56 @@ class MarkdownTextArea(TextArea):
     ]
 
     REMOTE_BLINK_SECONDS = 0.5
+    zen_focus: bool = False
+    _zen_rows_cache: tuple[int, int] | None = None
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._remote_cursors: list[tuple[int, int, str, bool]] = []
         self._remote_blink_visible = True
         self._remote_blink_timer = None
+        self.zen_focus = False
+        self._zen_rows_cache = None
+
+    def set_zen_focus(self, focus: bool) -> None:
+        """Fade every paragraph except the one holding the cursor."""
+        if self.zen_focus == focus:
+            return
+        self.zen_focus = focus
+        self._zen_rows_cache = None
+        self.refresh()
+
+    def _watch_selection(self, previous_selection, selection) -> None:
+        super()._watch_selection(previous_selection, selection)
+        self._zen_rows_cache = None
+        if self.zen_focus:
+            self.refresh()
+
+    def _zen_row_range(self) -> tuple[int, int]:
+        if self._zen_rows_cache is None:
+            self._zen_rows_cache = zen_paragraph_rows(
+                self.document.lines, self.cursor_location[0]
+            )
+        return self._zen_rows_cache
+
+    def _zen_paragraph_span(self) -> tuple[int, int]:
+        """Visual lines ``(start_y, end_y)``, inclusive, of the live paragraph.
+
+        The document rows are cached per cursor position, but the visual span
+        is mapped through the current wrap each time: entering zen or resizing
+        the terminal changes the wrap width without touching the text.
+        """
+        start, end = self._zen_row_range()
+        wrapped = self.wrapped_document
+        start_y = wrapped.location_to_offset((start, 0)).y
+        last_row = min(max(end - 1, 0), self.document.line_count - 1)
+        last_column = len(self.document.get_line(last_row))
+        end_y = wrapped.location_to_offset((last_row, last_column)).y
+        return start_y, end_y
+
+    def _zen_dimmed(self, absolute_y: int) -> bool:
+        start_y, end_y = self._zen_paragraph_span()
+        return not start_y <= absolute_y <= end_y
 
     def on_mount(self) -> None:
         self._remote_blink_timer = self.set_interval(
@@ -243,10 +314,12 @@ class MarkdownTextArea(TextArea):
 
     def render_line(self, y: int) -> Strip:
         strip = super().render_line(y)
-        if not self._remote_cursors:
-            return strip
         scroll_x, scroll_y = self.scroll_offset
         absolute_y = scroll_y + y
+        if self.zen_focus and self._zen_dimmed(absolute_y):
+            strip = strip.apply_style(ZEN_DIM_STYLE)
+        if not self._remote_cursors:
+            return strip
         gutter_width = self.gutter_width if self.show_line_numbers else 0
         lines = self.text.split("\n")
         for row, column, color, veiled in self._remote_cursors:
@@ -283,6 +356,7 @@ class MarkdownTextArea(TextArea):
         return strip
 
     def _build_highlight_map(self) -> None:
+        self._zen_rows_cache = None
         line_cache = getattr(self, "_line_cache", None)
         if line_cache is not None:
             line_cache.clear()

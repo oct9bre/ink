@@ -9,6 +9,7 @@ its ``.story`` sidecar beside it. Replay opens ``ReplayScreen``.
 from __future__ import annotations
 
 import difflib
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -61,6 +62,7 @@ from .markdown import InkMarkdown, PreviewMarkdown
 from .presence import PresenceRoom
 from .scrollbar import use_ink_scrollbar
 from .theme import (
+    BG,
     BLUE,
     CURSOR_LINE,
     CYAN,
@@ -91,6 +93,24 @@ INK_TEXTAREA_THEME = TextAreaTheme(
     selection_style=Style(color=TEXT_BRIGHT, bgcolor=SELECTION_BG),
     syntax_styles=dict(MARKDOWN_STYLES),
 )
+
+#: Zen drops the editor card, so its theme uses the page background.
+INK_ZEN_TEXTAREA_THEME = TextAreaTheme(
+    name="ink-zen",
+    base_style=Style(color=TEXT, bgcolor=BG),
+    gutter_style=Style(color=FAINT, bgcolor=BG),
+    cursor_style=Style(color=BG, bgcolor=CYAN),
+    # No cursor-line band in zen: the live paragraph is already the highlight.
+    cursor_line_style=Style(bgcolor=BG),
+    cursor_line_gutter_style=Style(color=FAINT, bgcolor=BG),
+    bracket_matching_style=Style(bold=True, color=YELLOW),
+    selection_style=Style(color=TEXT_BRIGHT, bgcolor=SELECTION_BG),
+    syntax_styles=dict(MARKDOWN_STYLES),
+)
+
+#: Seconds allowed between two Escapes to leave zen (VS Code's double-Esc).
+ZEN_ESCAPE_SECONDS = 1.2
+
 
 def _index_to_location(text: str, index: int) -> tuple[int, int]:
     index = max(0, min(index, len(text)))
@@ -156,6 +176,7 @@ class CommandPalette(ModalScreen[str | None]):
         ("save", "Save note"),
         ("replay", "Replay note"),
         ("preview", "Toggle preview"),
+        ("zen", "Zen mode"),
         ("explore", "Explore links"),
         ("share", "Share note"),
         ("sidebar", "Toggle sidebar"),
@@ -200,6 +221,7 @@ class InkHelpScreen(ModalScreen[None]):
                 ("Ctrl+Shift+C", "copy selected text"),
                 ("Ctrl+C", "copy selection (quits when none)"),
                 ("Ctrl+T", "toggle rendered preview"),
+                ("Alt+Z", "zen mode (Esc Esc to leave)"),
                 ("Ctrl+R", "replay how the note was written"),
                 ("Ctrl+G", "explore linked notes"),
             ],
@@ -424,6 +446,10 @@ class InkMainScreen(Screen):
     def on_key(self, event) -> None:
         if event.key != "escape":
             return
+        if self.app._zen:
+            event.stop()
+            self.app._zen_escape()
+            return
         search = self.query_one("#note-search", Input)
         if self.focused is search:
             event.stop()
@@ -453,6 +479,7 @@ class InkTUI(App):
         Binding("ctrl+s", "save_note", "Save"),
         Binding("ctrl+r", "replay_note", "Replay"),
         Binding("ctrl+t", "toggle_preview", "Preview"),
+        Binding("alt+z", "toggle_zen", "Zen"),
         Binding("ctrl+g", "explore_note", "Explore"),
         Binding("ctrl+p", "show_palette", "Commands"),
         Binding("f1", "help", "Help"),
@@ -489,6 +516,8 @@ class InkTUI(App):
         self._note_text: dict[Path, str] = {}
         self._note_tags: dict[Path, list[str]] = {}
         self._previewing = False
+        self._zen = False
+        self._zen_escape_at: float | None = None
         self.share_note = share_note
         self.share_port = share_port
         self.share_bind = share_bind
@@ -555,6 +584,7 @@ class InkTUI(App):
     async def on_mount(self) -> None:
         editor = self.query_one("#editor", TextArea)
         editor.register_theme(INK_TEXTAREA_THEME)
+        editor.register_theme(INK_ZEN_TEXTAREA_THEME)
         editor.theme = "ink"
         self.query_one("#preview", InkMarkdown).display = False
         if self.join_address is not None or self.share_note is not None:
@@ -950,6 +980,7 @@ class InkTUI(App):
             (3, "^S", "Save"),
             (3, "^T", "Edit" if self._previewing else "Preview"),
             (2, "^R", "Replay"),
+            (1, "Alt+Z", "Zen"),
             (2, "F2", "Share"),
             (1, "^G", "Explore"),
             (3, "^P", "Cmds"),
@@ -1058,7 +1089,7 @@ class InkTUI(App):
 
     def _update_panel_visibility(self, width: int | None = None) -> None:
         panel = self.query_one("#right-panel")
-        if self._shared_mode:
+        if self._shared_mode or self._zen:
             panel.display = False
             return
         total_width = self.size.width if width is None else width
@@ -1241,6 +1272,9 @@ class InkTUI(App):
     # --- shared room ----------------------------------------------------
 
     def _enter_shared_layout(self) -> None:
+        if self._zen:
+            # Shared rooms bring their own chrome; zen does not survive them.
+            self._leave_zen()
         self._shared_mode = True
         if self._shared_is_guest():
             try:
@@ -1534,12 +1568,26 @@ class InkTUI(App):
             return
         sidebar = self.query_one("#sidebar")
         handle = self.query_one(SidebarHandle)
+        if self._zen:
+            # In zen the sidebar is gone; asking for it means leaving zen
+            # with it open, not toggling a panel you cannot see.
+            self._leave_zen()
+            sidebar.remove_class("-hidden")
+            handle.remove_class("-hidden")
+            return
         sidebar.toggle_class("-hidden")
         handle.toggle_class("-hidden")
 
     def action_focus_search(self) -> None:
         if self._shared_mode:
             return
+        if self._zen:
+            # Search lives in the sidebar; it cannot take focus while hidden.
+            self._leave_zen()
+        sidebar = self.query_one("#sidebar")
+        handle = self.query_one(SidebarHandle)
+        sidebar.remove_class("-hidden")
+        handle.remove_class("-hidden")
         self.query_one("#note-search", Input).focus()
 
     def action_save_note(self) -> None:
@@ -1642,6 +1690,52 @@ class InkTUI(App):
             editor.focus()
         self._update_chrome()
 
+    def action_toggle_zen(self) -> None:
+        if self._shared_mode or not isinstance(self.screen, InkMainScreen):
+            return
+        if self._zen:
+            self._leave_zen()
+        else:
+            self._enter_zen()
+
+    def _enter_zen(self) -> None:
+        self._zen = True
+        self._zen_escape_at = None
+        self.screen.add_class("zen")
+        editor = self.query_one("#editor", MarkdownTextArea)
+        editor.theme = "ink-zen"
+        editor.set_zen_focus(True)
+        self._update_panel_visibility()
+        if self._previewing:
+            self.query_one("#preview", InkMarkdown).focus()
+        else:
+            editor.focus()
+        self.notify("Zen — Esc Esc to leave", timeout=2)
+
+    def _leave_zen(self) -> None:
+        self._zen = False
+        self._zen_escape_at = None
+        self.screen.remove_class("zen")
+        editor = self.query_one("#editor", MarkdownTextArea)
+        editor.theme = "ink"
+        editor.set_zen_focus(False)
+        self._update_panel_visibility()
+        self._update_chrome()
+        if self._previewing:
+            self.query_one("#preview", InkMarkdown).focus()
+        else:
+            editor.focus()
+
+    def _zen_escape(self) -> None:
+        """First Escape arms the exit, a second within the window leaves."""
+        now = time.monotonic()
+        last = self._zen_escape_at
+        if last is not None and now - last <= ZEN_ESCAPE_SECONDS:
+            self._leave_zen()
+            return
+        self._zen_escape_at = now
+        self.notify("Esc again to leave zen", timeout=1.5)
+
     def action_replay_note(self) -> None:
         if self._shared_mode:
             return
@@ -1711,6 +1805,9 @@ class InkTUI(App):
         elif command == "preview":
             if not self._shared_mode:
                 self.action_toggle_preview()
+        elif command == "zen":
+            if not self._shared_mode:
+                self.action_toggle_zen()
         elif command == "explore":
             self.action_explore_note()
         elif command == "share":

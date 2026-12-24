@@ -47,7 +47,7 @@ ink "Study Vault"                # open an existing folder in place
 ```
 
 Inside the TUI: `Ctrl+N` new note · `Ctrl+S` save · `Ctrl+R` replay · `Ctrl+G`
-explore · `F2` share · `Esc` commands · `F1` help.
+explore · `Alt+Z` zen · `F2` share · `Esc` commands · `F1` help.
 
 ## Replay
 
